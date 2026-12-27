@@ -30,6 +30,7 @@ object OcrCandidateEval {
 
     private val OCR_WARNINGS = setOf(
         ExtractWarning.OCR_CORRECTED,
+        ExtractWarning.DIGIT_CORRECTED,
         ExtractWarning.YIELD_OCR_REPAIRED,
         ExtractWarning.OCR_CONTESTED,
         ExtractWarning.QTY_OCR_CONTESTED,
@@ -139,15 +140,7 @@ object OcrCandidateEval {
         val result = ocr?.let {
             OcrCrossCheck.read(order.stitched.rows, order.panels, it, PanelValues.toQuantity(order.stitched.toRefine))
         }
-        val validated = Validation.validate(
-            order.stitched,
-            order.crossCheck,
-            ocr = result?.readings ?: emptyMap(),
-            toRefineContested = result?.toRefineContested ?: false,
-            qtyOcrContested = result?.qtyContested ?: emptySet(),
-            glyphVeto = result?.glyphVeto ?: OcrCrossCheck.GlyphVeto.NONE,
-            qtyOcrWitness = result?.qtyWitness ?: emptyMap(),
-        )
+        val validated = Validation.validateWithOcr(order.stitched, order.crossCheck, result)
         return validated to result
     }
 

@@ -179,7 +179,7 @@ class RefineryPipeline(
 
         check(reads.isNotEmpty()) { "none of the ${inputs.size} image(s) produced a readable panel" }
 
-        var stitched = Stitcher.stitch(reads)
+        var stitched = Stitcher.stitch(reads, panels)
         val crossCheck = if (verifyModel != null) {
             unload(model, listener)
             runVerifyPass(verifyQueue, stitched, listener)
@@ -198,15 +198,7 @@ class RefineryPipeline(
         if (ocrResult != null) {
             listener.onLog("· OCR — cross-checked ${ocrResult.readings.size} row(s) against the classical reader")
         }
-        val validated = Validation.validate(
-            stitched,
-            crossCheck,
-            ocr = ocrResult?.readings ?: emptyMap(),
-            toRefineContested = ocrResult?.toRefineContested ?: false,
-            qtyOcrContested = ocrResult?.qtyContested ?: emptySet(),
-            glyphVeto = ocrResult?.glyphVeto ?: OcrCrossCheck.GlyphVeto.NONE,
-            qtyOcrWitness = ocrResult?.qtyWitness ?: emptyMap(),
-        )
+        val validated = Validation.validateWithOcr(stitched, crossCheck, ocrResult)
         listener.onLog("✓ Stitch — ${validated.goods.size} row(s) from ${reads.size} read(s)")
         if (validated.warnings.isNotEmpty()) {
             listener.onLog("⚠ Validation — ${validated.warnings.joinToString(", ")}")

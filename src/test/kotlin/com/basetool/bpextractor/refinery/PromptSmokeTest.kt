@@ -97,7 +97,7 @@ class PromptSmokeTest {
                 report.appendLine("  !! no readable panel in this order")
                 return@forEach
             }
-            var stitched = Stitcher.stitch(reads)
+            var stitched = Stitcher.stitch(reads, panels)
             var crossCheck: CrossModelVerify.Outcome? = null
             if (verifier != null) {
                 val secondReads = verifyQueue.mapNotNull { (name, b64) ->
@@ -132,15 +132,7 @@ class PromptSmokeTest {
                         (if (ocrResult.qtyContested.isNotEmpty()) " [qtyContested=${ocrResult.qtyContested}]" else ""),
                 )
             }
-            val validated = Validation.validate(
-                stitched,
-                crossCheck,
-                ocr = ocrResult?.readings ?: emptyMap(),
-                toRefineContested = ocrResult?.toRefineContested ?: false,
-                qtyOcrContested = ocrResult?.qtyContested ?: emptySet(),
-                glyphVeto = ocrResult?.glyphVeto ?: OcrCrossCheck.GlyphVeto.NONE,
-                qtyOcrWitness = ocrResult?.qtyWitness ?: emptyMap(),
-            )
+            val validated = Validation.validateWithOcr(stitched, crossCheck, ocrResult)
             report.appendLine(
                 "  VALIDATED quoted=${validated.quoted} toRefine=${validated.toRefineTotal} " +
                     "warnings=${validated.warnings}",

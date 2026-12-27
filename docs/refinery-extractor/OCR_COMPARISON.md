@@ -17,7 +17,7 @@ and 13 to 10 incorrect fields across 35 orders after adding digit patterns and p
 rereads. That historical result covers material, quality and yield. Its
 [test harness](<https://github.com/Xharig/VerseKit/blob/1bc65b75bdd2a76cbbdb0548de8af4a3c5f7918d/crates/versekit-core/tests/refinery_test_set.rs#L18-L43>) excludes input
 quantity and the REFINE switch. The extractor already uses [glyph topology](<../../src/main/kotlin/com/basetool/bpextractor/refinery/GlyphTopology.kt>)
-to veto some repairs. The new opportunity is finding evidence for a missing cell.
+to veto some repairs. Positional rereads can also supply evidence for a missed cell.
 
 **Tallyline [PR #152](https://github.com/tallyline-sc/tallyline/pull/152)**, head
 `696c4c88`, reads commodity terminals. Its [resolver](<https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/recognition/src/terminal_resolver.rs#L186-L195>)
@@ -30,30 +30,35 @@ alignment reached 501 with the same Small output. The preview associated 326 exa
 prices with 399 complete candidates. These counts measure different stages.
 They do not predict accuracy on refinery orders.
 
-## Experiments in priority order
+## Implementation
 
-1. **Find missing cells by position.** [PanelOcr](<../../src/main/kotlin/com/basetool/bpextractor/refinery/PanelOcr.kt#L57-L88>) discards
-   nonnumeric boxes and infers three columns from the largest x clusters.
-   [OcrCrossCheck](<../../src/main/kotlin/com/basetool/bpextractor/refinery/OcrCrossCheck.kt#L59-L71>) needs a unique quantity to associate a row.
-   Retain row coordinates and derive column bounds from reliable neighbours. Try a second
-   crop only for a missing or disputed field. Require a unique row match. If quantities
-   repeat, compare the surrounding row order and keep ambiguous matches for review.
-   A blank yield can be intentional. Never infer zero or force a yield for an OFF row.
-   Treat multiple resizes of one crop as one reader.
-2. **Preserve digit positions.** [DigitOcr](<../../src/main/kotlin/com/basetool/bpextractor/refinery/DigitOcr.kt#L107-L128>) collapses the
-   recognizer output to digits. Retain the frame interval for each emitted symbol,
-   including any discarded non-digit. Following Tallyline's [CTC decoder](<https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/adapter-ocr/src/ctc.rs#L16-L65>),
-   project those intervals back onto the crop and compare them with glyph boundaries.
-   Use the extractor's dynamic width without right padding. Flag a broken or merged
-   digit for review. A low model score alone cannot justify changing a value.
-3. **Detect gaps between captures.** [Stitcher](<../../src/main/kotlin/com/basetool/bpextractor/refinery/Stitcher.kt#L42-L49>) appends disjoint
-   sequences in input order. If the refinery scrollbar can be measured reliably,
-   [compare the visible intervals](<https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/recognition/src/scroll_coverage.rs#L128-L179>)
-   to flag missing starts, ends and intermediate pages. An obscured thumb means unknown
-   coverage. Preserve row matching and test overlapping, reversed and duplicate captures.
-4. **Rectify tilted cells only where needed.** Compare current rectangular crops with
-   [perspective-corrected crops](<https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/adapter-ocr/src/detection/crop.rs#L11-L53>)
-   on skewed captures. Require a reliable quadrilateral and retain an unmodified baseline.
+- [NumericTable](../../src/main/kotlin/com/basetool/bpextractor/refinery/NumericTable.kt)
+  retries an isolated missing cell using its row neighbours and at least two
+  column positions. For a missed middle cell, [CellGeometry](../../src/main/kotlin/com/basetool/bpextractor/refinery/CellGeometry.kt)
+  interpolates the upper and lower edges when the adjacent boxes agree on the tilt.
+  This is a local approximation to [quadrilateral rectification](https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/adapter-ocr/src/detection/crop.rs#L11-L53).
+  Short dashes do not trigger a retry. The raw OCR
+  grid stays available for runtime comparisons. [RowAlignment](../../src/main/kotlin/com/basetool/bpextractor/refinery/RowAlignment.kt)
+  uses an adjacent row and another matching value to distinguish equal quantities.
+- [DigitOcr](../../src/main/kotlin/com/basetool/bpextractor/refinery/DigitOcr.kt) retains
+  symbol intervals, including non-digits, using the unpadded width. Like Tallyline's
+  [CTC decoder](https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/adapter-ocr/src/ctc.rs#L16-L65)
+  it separates identical symbols divided by a blank.
+  [DigitEvidence](../../src/main/kotlin/com/basetool/bpextractor/refinery/DigitEvidence.kt)
+  checks that the intervals align with the fixed-pitch text and compares the two
+  interior minima of each disputed zero or eight. Each position must be clear.
+  Quality needs a matching quantity and positive yield. An inert quantity needs a
+  unique alternative and a neighbouring row from the same capture. A correction
+  lowers confidence and raises a review warning.
+- [ScrollCoverage](../../src/main/kotlin/com/basetool/bpextractor/refinery/ScrollCoverage.kt)
+  compares the [visible intervals](https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/recognition/src/scroll_coverage.rs#L128-L179)
+  of the captures. Missing starts, ends and gaps between disjoint fragments
+  trigger a warning when the uncovered interval exceeds one row plus tolerance.
+  A weak or inconsistent track leaves coverage unknown. No rows are invented.
+- [MaterialNames](../../src/main/kotlin/com/basetool/bpextractor/refinery/MaterialNames.kt)
+  accepts spacing and repetition repairs only for a unique known ore. The vocabulary
+  comes from the [commodity catalogue](https://api.star-citizen.wiki/commodities).
+  The reader preserves clipped names, including visible suffixes.
 
 ## Evaluation
 
@@ -70,7 +75,7 @@ All four installed vision models read the numeric table entries correctly. Qwen3
 read all four switches correctly. These are raw responses before the quoted-yield
 correction in `Validation`. One synthetic panel cannot establish a replacement.
 
-For a real comparison, freeze the VLM answers and replay each candidate through
+For further comparisons, freeze the VLM answers and replay each candidate through
 [`OcrCandidateEval`](../../src/test/kotlin/com/basetool/bpextractor/refinery/OcrCandidateEval.kt)
 both with and without the verification model. Split by order so overlapping screenshots
 stay together. Compare exact rows, wrong accepted cells, abstentions, false review flags,
@@ -78,5 +83,6 @@ missing rows and latency per order. Check every changed value against the source
 Keep the private corpus outside the repository. Adopt a change only if it recovers useful
 values without adding incorrect accepted values on held-out orders.
 
-This review used published source and reported results. Neither external application
+The development set used for tuning cannot estimate accuracy on held-out orders.
+The external comparisons use published source and reported results. Neither external application
 was run. No third-party code, learned patterns or screenshots were imported.

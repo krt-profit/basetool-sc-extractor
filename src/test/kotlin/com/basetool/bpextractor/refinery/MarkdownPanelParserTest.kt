@@ -58,6 +58,54 @@ class MarkdownPanelParserTest {
     }
 
     @Test
+    fun `repairs split ore names and a single repeated letter only for known ores`() {
+        val answer = """
+            | SA VRIL IUM (ORE) | 101 | 20 | 8 | ON |
+            | SAVRILIMUM (ORE) | 202 | 30 | 12 | ON |
+            | TITANIMUM [ORE] | 303 | 40 | 16 | ON |
+            | COP PER (ORE) | 404 | 50 | 20 | ON |
+            | RICCCITE (ORE) | 505 | 60 | 24 | ON |
+            | STILERONN (ORE) | 606 | 70 | 28 | ON |
+            | GOGLD (ORE) | 707 | 80 | 32 | ON |
+        """.trimIndent()
+
+        val rows = MarkdownPanelParser.parse(answer)!!.rows
+
+        assertEquals(
+            listOf(
+                "SAVRILIUM (ORE)", "SAVRILIUM (ORE)", "TITANIUM [ORE]", "COPPER (ORE)",
+                "RICCITE (ORE)", "STILERON (ORE)", "GOLD (ORE)",
+            ),
+            rows.map { it.name },
+        )
+    }
+
+    @Test
+    fun `drops a stray apostrophe on a known scrolling name without completing it`() {
+        val answer = """
+            | 'RUCTION RUBBLE | 0 | 50 | 3 | ON |
+            | ’UCTION SALVAGE PARTIAL | 0 | 20 | 1 | ON |
+        """.trimIndent()
+
+        val rows = MarkdownPanelParser.parse(answer)!!.rows
+
+        assertEquals(listOf("RUCTION RUBBLE", "UCTION SALVAGE"), rows.map { it.name })
+        assertTrue(rows.last().partial)
+    }
+
+    @Test
+    fun `preserves unknown names ambiguous fragments punctuation and conflicting material types`() {
+        val names = listOf(
+            "NEW METAL (ORE)", "NOVIMUM (ORE)", "SAVRILUM (ORE)", "SAVRILIMUM (RAW)", "SA VRIL IUM",
+            "GOXLD (ORE)", "GOLGD (ORE)", "GOLDD D (ORE)", "GELD (ORE)", "RICCITE (ORE)", "STILERON (RAW)",
+            "CONSTRUCTION S.", "UCTION SALVAGE", "'RUBBLE", "'RUCTION SCRAP", "O'BRIEN (ORE)",
+        )
+        val answer = names.joinToString("\n") { "| $it | 10 | 50 | -- | OFF |" }
+
+        assertEquals(names, MarkdownPanelParser.parse(answer)!!.rows.map { it.name })
+    }
+
+    @Test
     fun `parses the un-quoted GET-QUOTE state with double-dash yields`() {
         val answer = """
             METHOD: FERRON EXCHANGE

@@ -415,6 +415,9 @@ class UiGalleryTest {
 
         list += Shot("44-rf-review") { RefineryFrame(f.rfReview()) }
         list += Shot("44-rf-review-en", lang = Lang.EN) { RefineryFrame(f.rfReview(), Lang.EN) }
+        val ocrWarnings = setOf(ExtractWarning.SCROLL_GAP, ExtractWarning.DIGIT_CORRECTED)
+        list += Shot("44-rf-review-ocr", 640, 520) { RefineryFrame(f.rfReview(ocrWarnings)) }
+        list += Shot("44-rf-review-ocr-en", lang = Lang.EN) { RefineryFrame(f.rfReview(ocrWarnings), Lang.EN) }
         list += Shot("44-rf-review-clean") { RefineryFrame(f.rfReview(warnings = emptySet())) }
         list += Shot("44-rf-review-small", 640, 520) { RefineryFrame(f.rfReview()) }
         list += Shot("44-rf-review-edit-row", interact = { it.click(1130f, 448f) }) { RefineryFrame(f.rfReview()) }

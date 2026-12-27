@@ -250,6 +250,9 @@ evaluation runs entirely locally via [Ollama](https://ollama.com):
   stitches the rows together automatically. Resolutions from 1080p to 8K
   (including ultrawide) are supported; alternatively you can use an already
   **manually cropped** panel image (it is detected as "pre-cropped").
+- Leave at least one full material row visible in consecutive screenshots. If the
+  scrollbar shows a gap, capture the missing part and extract the folder again.
+  A hidden or faint scrollbar can prevent the app from detecting a gap.
 - **Pasting images without a folder:** in the *Load images* step you can paste
   screenshots straight from the clipboard with **Ctrl+V** (e.g. from the Windows
   Snipping Tool) or **drag & drop** them into the window. If a screenshot folder
@@ -275,6 +278,12 @@ together with its derived confidence, then either **Send to Basetool** (afterwar
 import the file as described
 above. Either way the work order is only stored once you confirm it in the
 Basetool.
+
+The reader retries a missed numeric cell when the surrounding columns and rows
+establish its position. It checks disputed zeroes and eights against the shape of
+the digits. Corrections appear in the review step with reduced confidence.
+Check these rows against the screenshots before sending. The reader also fixes
+spacing and repeated letters when only one known ore name fits the visible text.
 
 ### Uninstalling
 

@@ -1,5 +1,7 @@
 package com.basetool.bpextractor.refinery
 
+import java.awt.image.BufferedImage
+
 /** One screenshot's parsed panel, tagged with the image it came from. */
 data class ImageRead(val imageName: String, val panel: PanelRead)
 
@@ -36,6 +38,8 @@ data class StitchResult(
     val rows: List<StitchedRow>,
     /** The bottom CTA label (`CONFIRM` / `GET QUOTE`), quoted reads preferred — validation input. */
     val cta: String? = null,
+    /** The scrollbar positions leave a section of the materials list uncovered. */
+    val scrollGap: Boolean = false,
 )
 
 /**
@@ -201,7 +205,7 @@ object Stitcher {
         val contested: MutableList<Boolean>,
     )
 
-    fun stitch(reads: List<ImageRead>): StitchResult {
+    fun stitch(reads: List<ImageRead>, panels: Map<String, BufferedImage> = emptyMap()): StitchResult {
         require(reads.isNotEmpty()) { "stitch() needs at least one read" }
 
         val quotedReads = reads.filter { it.panel.quoted }
@@ -287,7 +291,8 @@ object Stitcher {
                 )
             }
         }
-        return StitchResult(method, anyQuoted, inManifest, toRefine, totalCost, processingTime, rows, cta)
+        val scrollGap = ScrollCoverage.hasGap(reads, panels, disjoint = fragments.size > 1)
+        return StitchResult(method, anyQuoted, inManifest, toRefine, totalCost, processingTime, rows, cta, scrollGap)
     }
 
     /**

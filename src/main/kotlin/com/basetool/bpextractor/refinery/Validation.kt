@@ -11,6 +11,9 @@ enum class ExtractWarning {
     /** Σ QTY of the visible refine-ON rows exceeds the TO REFINE header — impossible, mis-read. */
     SUM_MISMATCH,
 
+    /** Scrollbar positions show an uncovered part of the materials list. */
+    SCROLL_GAP,
+
     /** At least one cell that must be numeric did not parse (e.g. HUD-marker bleed-through). */
     IMPLAUSIBLE_CELL,
 
@@ -109,6 +112,9 @@ enum class ExtractWarning {
      * show the unrepaired digit ([GlyphTopology]); the export keeps the read value and review must decide.
      */
     GLYPH_VETOED,
+
+    /** Digit shapes disambiguated a quality or an inert quantity. */
+    DIGIT_CORRECTED,
 }
 
 /** The validated order: contract-ready goods + order fields + warnings + layout confidence. */
@@ -470,6 +476,22 @@ object Validation {
         return out
     }
 
+    /** Applies all evidence from the same panel read to an order. */
+    fun validateWithOcr(
+        stitch: StitchResult,
+        crossCheck: CrossModelVerify.Outcome?,
+        result: OcrCrossCheck.Result?,
+    ): ValidatedOrder = validate(
+        stitch,
+        crossCheck,
+        ocr = result?.readings.orEmpty(),
+        toRefineContested = result?.toRefineContested ?: false,
+        qtyOcrContested = result?.qtyContested.orEmpty(),
+        glyphVeto = result?.glyphVeto ?: OcrCrossCheck.GlyphVeto.NONE,
+        qtyOcrWitness = result?.qtyWitness.orEmpty(),
+        digitFixes = result?.digitFixes.orEmpty(),
+    )
+
     fun validate(
         stitch: StitchResult,
         crossCheck: CrossModelVerify.Outcome? = null,
@@ -482,8 +504,10 @@ object Validation {
         glyphVeto: OcrCrossCheck.GlyphVeto = OcrCrossCheck.GlyphVeto.NONE,
         /** [OcrCrossCheck]: per row, the confusable QTY edit the OCR read instead of the VLM's value. */
         qtyOcrWitness: Map<Int, Long> = emptyMap(),
+        digitFixes: Map<Int, OcrCrossCheck.DigitFix> = emptyMap(),
     ): ValidatedOrder {
         val warnings = mutableSetOf<ExtractWarning>()
+        if (stitch.scrollGap) warnings += ExtractWarning.SCROLL_GAP
         val goods = mutableListOf<RefineryExtractGood>()
 
         stitch.rows.forEachIndexed { index, row ->
@@ -618,7 +642,16 @@ object Validation {
             }
         }
 
-        val qualityFix = resolveQuality(goods, crossCheck?.secondaryRows ?: emptyList(), ocr)
+        for ((index, fix) in digitFixes) {
+            val row = goods[index]
+            val confidence = minOf(row.confidence, CONFIDENCE_OCR_CORRECTED)
+            goods[index] = when (fix) {
+                is OcrCrossCheck.DigitFix.Quality -> row.copy(quality = fix.value, confidence = confidence)
+                is OcrCrossCheck.DigitFix.InertQuantity -> row.copy(inputQuantity = fix.value, confidence = confidence)
+            }
+            warnings += ExtractWarning.DIGIT_CORRECTED
+        }
+        val qualityFix = resolveQuality(goods, crossCheck?.secondaryRows ?: emptyList(), ocr - digitFixes.keys)
         if (qualityFix.corrected.isNotEmpty()) {
             warnings += ExtractWarning.OCR_CORRECTED
             for (i in goods.indices) {
@@ -639,7 +672,9 @@ object Validation {
             }
         }
 
-        val qtyContestedOff = goods.filter { it.rowIndex in qtyOcrContested && !it.refine }.map { it.rowIndex }.toSet()
+        val qtyContestedOff = goods.filter {
+            it.rowIndex in qtyOcrContested && it.rowIndex !in digitFixes && !it.refine
+        }.map { it.rowIndex }.toSet()
         if (qtyContestedOff.isNotEmpty()) {
             warnings += ExtractWarning.QTY_OCR_CONTESTED
             for (i in goods.indices) {

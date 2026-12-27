@@ -69,10 +69,14 @@ about whether the pipeline got better. Put each candidate in a folder (`det.onnx
 optional `dict.txt` and `det.properties`) and add `PROMPT_SMOKE_OCR_CANDIDATES=<folder of those>`
 to the `PromptSmokeTest` run: `OcrCandidateEval` validates every candidate against the *same* VLM
 reads and reports what the cross-reader changed, flagged and mis-read. Run it with and without
-`PROMPT_SMOKE_VERIFY_MODEL` — without it the lower tiers' 2-vote fusion turns every OCR
-disagreement into a review flag. The criterion is cells rescued or flagged on the corpus, settled
+`PROMPT_SMOKE_VERIFY_MODEL`. On the lower tiers, an unresolved quality split between the two
+readers raises a review flag. The criterion is cells rescued or flagged on the corpus, settled
 against the pixels, never a model card (issue #55; the round that moved to PP-OCRv6 small is in
 `docs/refinery-extractor/PHASE0_FINDINGS.md`).
+
+Use an independently reviewed copy of the expected file for accuracy checks. `GlyphTopologyEval`
+also challenges `DigitEvidence` with artificial zero/eight substitutions on cells that match
+known values. Review each disagreement in the source image. Keep feature reports private.
 
 A change to **`GlyphTopology`** (the hole-counting 0/6/8/9 reader behind the repair veto,
 `GLYPH_VETOED`) is measured with `GlyphTopologyEval`: every OCR cell whose number is a golden value

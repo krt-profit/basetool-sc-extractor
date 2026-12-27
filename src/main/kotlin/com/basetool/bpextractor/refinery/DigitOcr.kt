@@ -64,14 +64,17 @@ class DigitOcr private constructor(
     private val inputName: String = session.inputNames.first()
 
     /** Recognize the digits in a single-line cell crop; "" when no digit is read. */
-    fun readNumber(cell: BufferedImage): String {
+    fun readNumber(cell: BufferedImage): String = recognize(cell).digits
+
+    /** Decode one cell with the horizontal location of each emitted symbol. */
+    internal fun recognize(cell: BufferedImage): Reading {
         val (data, width) = preprocess(cell)
         val shape = longArrayOf(1, 3, IMG_HEIGHT.toLong(), width.toLong())
         OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape).use { tensor ->
             session.run(mapOf(inputName to tensor)).use { result ->
                 @Suppress("UNCHECKED_CAST")
                 val preds = (result[0].value as Array<Array<FloatArray>>)[0]
-                return ctcDigits(preds)
+                return decode(preds, labels, cell.width)
             }
         }
     }
@@ -104,32 +107,42 @@ class DigitOcr private constructor(
         return data to width
     }
 
-    /** CTC greedy decode → digits only: per timestep argmax, drop blanks (index 0), collapse runs. */
-    private fun ctcDigits(preds: Array<FloatArray>): String {
-        val out = StringBuilder()
-        var prev = -1
-        for (step in preds) {
-            var best = 0
-            var bestScore = step[0]
-            for (i in 1 until step.size) {
-                if (step[i] > bestScore) {
-                    bestScore = step[i]
-                    best = i
-                }
+    /** A run of one non-blank CTC label, projected onto the unpadded cell in pixels. */
+    data class Symbol(val label: String, val left: Double, val right: Double)
+
+    /** Keeps punctuation in the alignment so a mixed cell cannot support a digit repair. */
+    data class Reading(val symbols: List<Symbol>) {
+        val digits = buildString {
+            for (symbol in symbols) {
+                val ch = symbol.label.singleOrNull() ?: continue
+                if (ch in '0'..'9') append(ch)
             }
-            if (best != 0 && best != prev) {
-                labels.getOrNull(best)?.let { ch ->
-                    if (ch.length == 1 && ch[0] in '0'..'9') out.append(ch)
-                }
-            }
-            prev = best
         }
-        return out.toString()
     }
 
     override fun close() = session.close()
 
     companion object {
+        /** Collapses consecutive labels and projects their frame ranges onto the unpadded input. */
+        internal fun decode(predictions: Array<FloatArray>, labels: List<String>, width: Int): Reading {
+            val symbols = mutableListOf<Symbol>()
+            val scale = width.toDouble() / predictions.size.coerceAtLeast(1)
+            var previous = 0
+            var start = 0
+            for (frame in 0..predictions.size) {
+                val step = predictions.getOrNull(frame)
+                var best = 0
+                if (step != null) {
+                    for (i in 1 until step.size) if (step[i] > step[best]) best = i
+                }
+                if (best == previous) continue
+                if (previous != 0) symbols += Symbol(labels[previous], start * scale, frame * scale)
+                previous = best
+                start = frame
+            }
+            return Reading(symbols)
+        }
+
         /** PP-OCR rec fixed input height (`rec_img_shape = [3, 48, 320]`). */
         private const val IMG_HEIGHT = 48
     }

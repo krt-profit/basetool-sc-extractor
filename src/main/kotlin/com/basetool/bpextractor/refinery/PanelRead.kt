@@ -1,10 +1,6 @@
 package com.basetool.bpextractor.refinery
 
-/**
- * The result of reading one screenshot's SETUP panel, reformatted from the VLM's markdown answer.
- * All cells stay verbatim strings; [PanelValues] interprets them, so a misread surfaces as a
- * validation flag instead of a crash.
- */
+/** One screenshot's SETUP panel with numeric cells kept as strings for [PanelValues]. */
 data class PanelRead(
     /** Refining method as read, e.g. `FERRON EXCHANGE`; null when the model answered `?`. */
     val method: String?,
@@ -24,9 +20,9 @@ data class PanelRead(
     val rows: List<PanelRow>,
 )
 
-/** One visible row of the materials table, cells verbatim as transcribed. */
+/** One visible row of the materials table. */
 data class PanelRow(
-    /** MATERIALS SELECTED cell, verbatim (incl. `(ORE)`/`(RAW)`, UI truncation). */
+    /** MATERIALS SELECTED cell after [MaterialNames.clean], retaining the suffix and UI truncation. */
     val name: String,
     /** QUALITY cell; numeric-looking string or null. */
     val quality: String?,
@@ -86,7 +82,7 @@ object MarkdownPanelParser {
                 name = name.removeSuffix(" PARTIAL").trim()
             }
             rows += PanelRow(
-                name = name,
+                name = MaterialNames.clean(name),
                 quality = cleanNum(cells[1])?.takeUnless { it == "--" },
                 qty = cleanNum(cells[2])?.takeUnless { it == "--" },
                 yield_ = cleanNum(cells[3]),

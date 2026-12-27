@@ -3,7 +3,6 @@ package com.basetool.bpextractor.refinery
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.math.abs
 
 /**
  * Classical-OCR cross-reader for the refinery SETUP panel: [TextDetector] finds the text boxes,
@@ -33,7 +32,12 @@ class PanelOcr private constructor(
     ) : this(TextDetector(detBytes, detParams), DigitOcr(recBytes, dictionary))
 
     /** One recognized numeric cell: its detected box and the digits read from it. */
-    data class NumCell(val box: TextDetector.Box, val digits: String) {
+    data class NumCell(
+        val box: TextDetector.Box,
+        val digits: String,
+        val symbols: List<DigitOcr.Symbol> = emptyList(),
+        internal val rectified: BufferedImage? = null,
+    ) {
         val value: Long get() = digits.toLong()
         val cx: Int get() = box.cx
     }
@@ -51,43 +55,38 @@ class PanelOcr private constructor(
         val qtyColumn: List<Long>,
         val allNumbers: Set<Long>,
         val cells: List<NumCell> = emptyList(),
+        val table: List<NumericTable.Row> = emptyList(),
     )
 
     /** Detect + recognize every numeric cell in the panel (unordered). */
     private fun numericCells(panel: BufferedImage): List<NumCell> =
         detector.detect(panel).mapNotNull { box ->
-            val digits = reader.readNumber(crop(panel, box))
-            if (digits.isEmpty()) null else NumCell(box, digits)
+            val result = reader.recognize(crop(panel, box))
+            if (result.digits.isEmpty()) null else NumCell(box, result.digits, result.symbols)
         }
 
-    /** Single-pass read of [rows] + the QTY-column values (incl. lone cells) + all numbers. */
+    /** Reads the table and fills isolated gaps without changing the raw detection grid. */
     fun readPanel(panel: BufferedImage): PanelNumbers {
         val cells = numericCells(panel)
         val allNumbers = cells.mapNotNull { it.digits.toLongOrNull() }.toSet()
         val rows = clusterRows(cells)
         val cols = dataColumns(rows) ?: return PanelNumbers(emptyList(), emptyList(), allNumbers, cells)
-        val readings = mutableListOf<RowReading>()
-        for (row in rows) {
-            val assign = arrayOfNulls<Long>(3)
-            for (cell in row) {
-                val ci = (0..2).minByOrNull { abs(cell.cx - cols[it]) }!!
-                if (abs(cell.cx - cols[ci]) < COL_TOLERANCE && cell.digits.toLongOrNull() != null) {
-                    assign[ci] = cell.value
-                }
+        val table = NumericTable.read(rows, cols) { box, visible ->
+            val rectified = CellGeometry.rectify(panel, box, visible.first().box, visible.last().box)
+            val image = rectified ?: crop(panel, box)
+            if (image.width != box.width || image.height != box.height || !NumericTable.hasDigitHeight(image)) {
+                return@read null
             }
-            if (assign[0] != null && assign[1] != null) {
-                readings += RowReading(quality = assign[0], qty = assign[1], yield_ = assign[2])
-            }
+            val result = reader.recognize(image)
+            NumCell(box, result.digits, result.symbols, rectified)
         }
-        val qtyColumn = cells.filter { cell ->
-            cell.digits.toLongOrNull() != null &&
-                (0..2).minByOrNull { abs(cell.cx - cols[it]) } == 1 && abs(cell.cx - cols[1]) < COL_TOLERANCE
-        }.map { it.value }
-        return PanelNumbers(readings, qtyColumn, allNumbers, cells)
+        val readings = table.mapNotNull { it.reading() }
+        val qtyColumn = table.mapNotNull { it.quantity?.value }
+        return PanelNumbers(readings, qtyColumn, allNumbers, cells, table)
     }
 
     /** The pixels of one recognized [cell] in [panel], clamped to the panel. */
-    fun cellImage(panel: BufferedImage, cell: NumCell): BufferedImage = crop(panel, cell.box)
+    fun cellImage(panel: BufferedImage, cell: NumCell): BufferedImage = cell.rectified ?: crop(panel, cell.box)
 
     /**
      * Read the panel into rows of numeric cells (top→bottom rows, left→right cells) — the raw grid
@@ -170,9 +169,6 @@ class PanelOcr private constructor(
 
         /** Max x-gap (px) within one column cluster before a new column starts. */
         private const val COL_GAP = 40
-
-        /** Max distance (px) from a column centre for a cell to be assigned to that column. */
-        private const val COL_TOLERANCE = 45
 
         /** Load from two model files on disk with the bundled detector parameters; null when either is missing. */
         fun fromFiles(detModel: Path, recModel: Path, dictionary: List<String>? = null): PanelOcr? =

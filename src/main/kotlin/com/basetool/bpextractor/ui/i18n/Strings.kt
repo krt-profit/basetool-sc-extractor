@@ -729,6 +729,7 @@ object StringsDe : Strings {
         when (warning) {
             "UNQUOTED_ORDER" -> "Auftrag ohne Quote (vor GET QUOTE aufgenommen)"
             "SUM_MISMATCH" -> "Sichtbare Mengen übersteigen den TO-REFINE-Gesamtwert"
+            "SCROLL_GAP" -> "Die Materialliste ist unvollständig. Ergänze einen überlappenden Screenshot."
             "IMPLAUSIBLE_CELL" -> "Mindestens eine Zelle ist unplausibel (nicht numerisch)"
             "REFINE_CORRECTED" -> "Refine-Schalter anhand der YIELD-Spalte korrigiert"
             "VERIFY_CORRECTED" -> "Zweitmodell-Abgleich: Menge per TO-REFINE-Checksumme korrigiert"
@@ -739,6 +740,7 @@ object StringsDe : Strings {
             "CHECKSUM_REPAIRED" -> "QTY-Ziffer automatisch über die TO-REFINE-Summe korrigiert — bitte prüfen"
             "YIELD_REPAIRED" -> "Ausbeute-Ziffer automatisch über die Materialrate korrigiert — bitte prüfen"
             "YIELD_OCR_REPAIRED" -> "Ausbeute-Ziffer per OCR-Abgleich (durch die Materialrate bestätigt) korrigiert — bitte prüfen"
+            "DIGIT_CORRECTED" -> "Ziffer anhand der Zeichenform korrigiert — bitte prüfen"
             "OCR_CORRECTED" -> "Qualität per Mehrheit aus Hauptmodell, Zweitprüfung und OCR korrigiert — bitte prüfen"
             "OCR_CONTESTED" -> "Qualität: Modelle/OCR widersprechen sich ohne Mehrheit — markierte Zeile prüfen"
             "QTY_OCR_CONTESTED" -> "Menge einer Refine-OFF-Zeile: OCR liest sie anders als das Modell — markierte Zeile prüfen"
@@ -1299,6 +1301,7 @@ object StringsEn : Strings {
         when (warning) {
             "UNQUOTED_ORDER" -> "Un-quoted order (captured before GET QUOTE)"
             "SUM_MISMATCH" -> "Visible quantities exceed the TO REFINE total"
+            "SCROLL_GAP" -> "Part of the material list is missing. Add an overlapping screenshot."
             "IMPLAUSIBLE_CELL" -> "At least one cell is implausible (non-numeric)"
             "REFINE_CORRECTED" -> "Refine toggle corrected from the YIELD column"
             "VERIFY_CORRECTED" -> "Cross-check: quantity corrected via the TO REFINE checksum"
@@ -1309,6 +1312,7 @@ object StringsEn : Strings {
             "CHECKSUM_REPAIRED" -> "A QTY digit was auto-corrected from the TO REFINE total — please verify"
             "YIELD_REPAIRED" -> "A yield digit was auto-corrected from the material yield rate — please verify"
             "YIELD_OCR_REPAIRED" -> "A yield digit was corrected via the OCR cross-read (confirmed by the material rate) — please verify"
+            "DIGIT_CORRECTED" -> "Digit corrected from its shape — please verify"
             "OCR_CORRECTED" -> "Quality corrected by a majority of main model, second check and OCR — please verify"
             "OCR_CONTESTED" -> "Quality: models/OCR disagree with no majority — review the flagged row"
             "QTY_OCR_CONTESTED" -> "A refine-OFF row's quantity: OCR reads it differently than the model — review the flagged row"
