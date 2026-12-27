@@ -11,13 +11,20 @@ internal object CellRecheck {
     private const val GRAY_RGB = 0x010101
 
     fun stable(image: BufferedImage, digits: String, read: (BufferedImage) -> String): Boolean {
+        return read(contrast(image)) == digits && read(padded(image)) == digits
+    }
+
+    fun contrast(image: BufferedImage): BufferedImage {
         val contrast = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
         for (y in 0 until image.height) for (x in 0 until image.width) {
             val green = (image.getRGB(x, y) ushr 8) and 0xff
             val channel = ((green - GREEN_FLOOR) * GAIN).coerceIn(0, 255)
             contrast.setRGB(x, y, channel * GRAY_RGB)
         }
-        if (read(contrast) != digits) return false
+        return contrast
+    }
+
+    fun padded(image: BufferedImage): BufferedImage {
         val pad = (image.height * BORDER_FRACTION).roundToInt().coerceAtLeast(1)
         val padded = BufferedImage(image.width + 2 * pad, image.height + 2 * pad, BufferedImage.TYPE_INT_RGB)
         for (y in 0 until padded.height) for (x in 0 until padded.width) {
@@ -25,7 +32,7 @@ internal object CellRecheck {
             val py = (y - pad).coerceIn(0, image.height - 1)
             padded.setRGB(x, y, image.getRGB(px, py))
         }
-        return read(padded) == digits
+        return padded
     }
 
     /** Recheck every disputed cell of a quoted row with a known yield or explicit OFF marker. */

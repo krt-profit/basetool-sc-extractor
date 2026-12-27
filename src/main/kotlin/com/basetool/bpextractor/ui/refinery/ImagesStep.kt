@@ -235,7 +235,7 @@ private fun ImagesStepContent(
             if (resolutions.isNotEmpty()) {
                 KrtChip("${strings.rfStatResolution}: ${resolutions.joinToString(" · ")}")
             }
-            KrtChip("${strings.rfStatModel}: ${state.selectedModel}")
+            KrtChip("${strings.rfStatModel}: ${state.recognitionLabel}")
         }
         Spacer(Modifier.height(12.dp))
 

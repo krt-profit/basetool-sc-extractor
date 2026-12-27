@@ -129,7 +129,6 @@ class PromptSmokeTest {
             val ocrResult = OcrModels.get()?.let { ocr ->
                 OcrCrossCheck.read(
                     stitched.rows, panels, ocr, PanelValues.toQuantity(stitched.toRefine),
-                    singleModel = crossCheck == null,
                 )
             }
             if (ocrResult != null) {

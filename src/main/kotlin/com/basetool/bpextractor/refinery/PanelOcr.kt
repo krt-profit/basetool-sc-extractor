@@ -5,10 +5,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Classical-OCR cross-reader for the refinery SETUP panel: [TextDetector] finds the text boxes,
- * [DigitOcr] reads the numeric ones, and the boxes are clustered into the table's rows and columns.
- * A second opinion on numeric cells, never a standalone reader. Both ONNX sessions are heavyweight:
- * construct once and reuse; [close] releases them.
+ * Detects and reads SETUP text and numeric cells using two reusable ONNX sessions.
+ * Call [close] to release both sessions.
  */
 class PanelOcr private constructor(
     private val detector: TextDetector,
@@ -57,6 +55,17 @@ class PanelOcr private constructor(
         val cells: List<NumCell> = emptyList(),
         val table: List<NumericTable.Row> = emptyList(),
     )
+
+    internal fun words(image: BufferedImage): List<SetupWord> = detector.detect(image).mapNotNull { box ->
+        val reading = reader.recognize(crop(image, box))
+        val text = reading.symbols.joinToString("") { it.label }.trim()
+        if (text.isEmpty()) null else SetupWord(box, text, reading.symbols)
+    }
+
+    internal fun readDigits(image: BufferedImage): String? {
+        val read = reader.recognize(image)
+        return read.digits.takeIf { it.isNotEmpty() && it.length == read.symbols.size }
+    }
 
     /** Detect + recognize every numeric cell in the panel (unordered). */
     private fun numericCells(panel: BufferedImage): List<NumCell> =

@@ -25,7 +25,7 @@ internal object QuotedRowRepair {
             if (!matches(second, observed) || primary.quality != second.quality) return@filter false
             val before = amounts(primary) ?: return@filter false
             val after = amounts(second) ?: return@filter false
-            supported(check.rows, ocr, i, before, after)
+            supported(check.rows, ocr, i, before, after, rechecked = ocr.stable[i] == observed)
         }.toSet()
         if (confirmed.isEmpty()) return check
         val rows = check.rows.mapIndexed { i, row ->
@@ -35,7 +35,7 @@ internal object QuotedRowRepair {
         return check.copy(rows = rows, corrected = check.corrected + confirmed, contested = check.contested - confirmed)
     }
 
-    /** Single-model repairs require stable cell reads and must preserve the one-sided header bound. */
+    /** Repairs must preserve the one-sided header bound. */
     fun recheckAmounts(
         stitch: StitchResult,
         goods: MutableList<RefineryExtractGood>,

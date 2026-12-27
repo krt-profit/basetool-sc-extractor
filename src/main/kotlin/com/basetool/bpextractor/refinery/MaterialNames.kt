@@ -18,6 +18,7 @@ internal object MaterialNames {
             val known = fragment.indexOf(' ') > 0 && constructionMaterials.any { it.endsWith(fragment) }
             return if (known) fragment else name
         }
+        if (name.endsWith(" (ORÉ)") && name.substringBeforeLast(' ') in ores) return name.dropLast(2) + "E)"
         if (!name.endsWith(" (ORE)") && !name.endsWith(" [ORE]")) return name
         val word = name.substringBeforeLast(' ')
         if (word in ores) return name

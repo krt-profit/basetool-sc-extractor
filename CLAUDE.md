@@ -12,8 +12,8 @@ JSON files for the basetool. Two workflows behind a Top-Tabs launcher
 
 - **Blueprints** — reads `Game.log` files and exports **which blueprints a player
   received** (the original tool, behaviour unchanged).
-- **Refinery** — reads refinery work-order SETUP screenshots via a **local VLM**
-  (Ollama) and emits the frozen `RefineryExtract` JSON contract (epic
+- **Refinery** — reads refinery work-order SETUP screenshots with **built-in OCR**
+  and optional local Ollama checks and emits the frozen `RefineryExtract` JSON contract (epic
   krt-profit/basetool#439, Phase 3 = #436; model/prompt/strategy decisions in
   `docs/refinery-extractor/PHASE0_FINDINGS.md`).
 
@@ -22,8 +22,8 @@ is operated entirely through the GUI.
 
 **Scope discipline:** exactly these two workflows. Mission data and other log analysis
 stay out of scope — for blueprints, capture every detail the log carries; for refinery,
-read the SETUP panel only (PROCESSING is deferred). Inference always runs locally via
-the user's Ollama; never add a cloud-inference path.
+read the SETUP panel only (PROCESSING is deferred). Inference runs locally with bundled OCR
+and optional user-selected Ollama models; never add a cloud-inference path.
 
 ## Commands
 

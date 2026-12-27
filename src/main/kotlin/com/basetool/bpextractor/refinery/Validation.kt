@@ -113,8 +113,11 @@ enum class ExtractWarning {
     /** Digit shapes disambiguated a quality or an inert quantity. */
     DIGIT_CORRECTED,
 
-    /** A disputed cell passed the single-model OCR and row consistency checks. */
+    /** A disputed cell passed the OCR and row consistency checks. */
     OCR_RECHECKED,
+
+    /** Missing or ambiguous cells need user review. */
+    OCR_REVIEW,
 }
 
 /** The validated order: contract-ready goods + order fields + warnings + layout confidence. */
@@ -493,7 +496,7 @@ object Validation {
             glyphVeto = result.glyphVeto,
             qtyOcrWitness = result.qtyWitness,
             digitFixes = result.digitFixes,
-            recheck = result.takeIf { checked == null && it.stable.isNotEmpty() },
+            recheck = result.takeIf { it.stable.isNotEmpty() },
         )
     }
 

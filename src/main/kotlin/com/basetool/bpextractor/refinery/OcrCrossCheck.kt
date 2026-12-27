@@ -57,7 +57,6 @@ object OcrCrossCheck {
         panels: Map<String, BufferedImage>,
         ocr: PanelOcr,
         toRefine: Long?,
-        singleModel: Boolean = false,
     ): Result {
         val cache = HashMap<String, PanelOcr.PanelNumbers>()
         val readings = HashMap<Int, PanelOcr.RowReading>()
@@ -108,7 +107,7 @@ object OcrCrossCheck {
                     }
                 }
             }
-            if (singleModel && unique && row.quotedRead && !Validation.isInertRow(row.name) && i !in fixes) {
+            if (unique && row.quotedRead && !Validation.isInertRow(row.name) && i !in fixes) {
                 val candidate = alignment.anchoredRow(i, qtyWitness[i] ?: qty) ?: return@forEachIndexed
                 CellRecheck.read(row, candidate) { ocr.stable(panel, it) }?.let { stable[i] = it }
             }

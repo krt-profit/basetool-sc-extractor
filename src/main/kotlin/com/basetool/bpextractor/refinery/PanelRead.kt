@@ -113,7 +113,7 @@ object MarkdownPanelParser {
  */
 object PanelValues {
 
-    private val DURATION = Regex("""(?:(\d+)\s*D)?\s*(?:(\d+)\s*H)?\s*(?:(\d+)\s*M)?""", RegexOption.IGNORE_CASE)
+    private val DURATION = Regex("""(?:(\d+)\s*D)?\s*(?:(\d+)\s*H)?\s*(?:(\d+)\s*M)?(?:\s*[0-5]?\d\s*S)?""", RegexOption.IGNORE_CASE)
 
     /** Parse an integer-quantity cell (`48928`, `48 928`); null on `--`, null or non-numeric. */
     fun toQuantity(cell: String?): Long? {

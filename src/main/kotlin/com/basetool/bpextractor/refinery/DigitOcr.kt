@@ -11,11 +11,8 @@ import java.nio.file.Path
 import kotlin.math.ceil
 
 /**
- * Classical-OCR digit reader (PP-OCR recognition, CTC, via ONNX Runtime), a decorrelated second
- * opinion on numeric cells the VLM misreads.
- *
- * Reads a single cropped cell only and is never used standalone; the result is filtered to `0-9`.
- * The ONNX session is heavyweight: construct once and reuse; [close] releases it.
+ * Decodes PP-OCR text and digit sequences from a single crop using CTC.
+ * Reuse the ONNX session until [close].
  */
 class DigitOcr private constructor(
     private val env: OrtEnvironment,

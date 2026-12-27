@@ -1,8 +1,23 @@
 # Refinery OCR comparison
 
-**Recommendation** — Keep PP-OCRv6 Small and the current Ollama defaults. Test a targeted
-second read of missing cells first. The detector can miss a number even when the pixels
-are legible. A larger recognizer cannot read a crop it never receives.
+## Default extraction
+
+[SetupLayout](../../src/main/kotlin/com/basetool/bpextractor/refinery/SetupLayout.kt)
+uses the SETUP headers to find column positions. [SetupOcr](../../src/main/kotlin/com/basetool/bpextractor/refinery/SetupOcr.kt)
+reads text with bundled PP-OCRv6 Small, retries missed cells at different heights and
+uses the switch position when a positive yield does not establish selection.
+[OcrAssistance](../../src/main/kotlin/com/basetool/bpextractor/refinery/OcrAssistance.kt)
+sends uncertain panels only to explicitly selected readers. A matching row and
+numeric evidence are required to fill a missing cell. An unreadable panel may be
+recovered as a whole. Both cases retain a review warning.
+
+[PaddleOCR-VL 1.8](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8)
+can transcribe the panel with its OCR prompt. In a local Transformers comparison
+the output omitted switch state, occasionally lost a table on a wide capture
+and required more inference time than either Qwen reader. The table prompt also
+left switch cells empty in the sample. Embedding this model would require a
+separate parser, switch detection and validation of the chosen inference backend.
+The app does not download it.
 
 ## What the two readers actually cover
 
@@ -30,7 +45,7 @@ alignment reached 501 with the same Small output. The preview associated 326 exa
 prices with 399 complete candidates. These counts measure different stages.
 They do not predict accuracy on refinery orders.
 
-## Implementation
+## Diagnostic VLM-first comparisons
 
 - [NumericTable](../../src/main/kotlin/com/basetool/bpextractor/refinery/NumericTable.kt)
   retries an isolated missing cell using its row neighbours and at least two
@@ -55,11 +70,11 @@ They do not predict accuracy on refinery orders.
   the verifier and OCR must
   agree on quality, quantity and yield. A changed quantity also needs a unique OCR
   candidate anchored by a neighbouring row. At least one other OCR-confirmed batch of
-  the same material must be at least as large as both readings. Every such batch must
+  the same material must be at least as large as both readings unless a stable yield recheck applies. Every such batch must
   predict the proposed yield within 1.5 units and miss the original by more than two.
   A contradictory glyph blocks the correction. A shortfall against the header alone
   cannot establish an error because the list can extend beyond the screenshot.
-- Without a verifier, [CellRecheck](../../src/main/kotlin/com/basetool/bpextractor/refinery/CellRecheck.kt)
+- With either one or two readers, [CellRecheck](../../src/main/kotlin/com/basetool/bpextractor/refinery/CellRecheck.kt)
   tests whether the same OCR reading survives a contrast change and a padded crop.
   These reads measure stability and count as one OCR source. A unique quantity and
   an adjacent matching row anchor the cells. Both amounts must match after other

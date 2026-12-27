@@ -602,6 +602,8 @@ class UiGalleryTest {
             images: Boolean = false,
             noneSelected: Boolean = false,
         ): RefineryUiState = RefineryUiState().also { s ->
+            s.usePrimary = true
+            s.useSecondary = true
             s.runPreflight(CoroutineScope(Job().apply { cancel() }))
             s.ollamaStatus = status
             if (tier != null) {

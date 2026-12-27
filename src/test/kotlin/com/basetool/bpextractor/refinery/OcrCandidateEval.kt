@@ -141,7 +141,6 @@ object OcrCandidateEval {
         val result = ocr?.let {
             OcrCrossCheck.read(
                 order.stitched.rows, order.panels, it, PanelValues.toQuantity(order.stitched.toRefine),
-                singleModel = order.crossCheck == null,
             )
         }
         val validated = Validation.validateWithOcr(order.stitched, order.crossCheck, result)

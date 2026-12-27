@@ -62,16 +62,34 @@ fun PreflightStep(state: RefineryUiState, appScope: CoroutineScope) {
                 )
             },
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                OllamaCard(state, appScope, Modifier.weight(1f))
-                HardwareCard(state, appScope, Modifier.weight(1f))
+            PanelCard(strings.rfOcrTitle, Krt.Success, Modifier.fillMaxWidth()) {
+                Text(strings.rfOcrHint, style = MaterialTheme.typography.bodyMedium)
+                KrtCheckbox(
+                    checked = state.usePrimary,
+                    onCheckedChange = { state.chooseAssistance(appScope, it, state.useSecondary) },
+                    label = strings.rfOcrPrimary,
+                    enabled = state.canChooseAssistance,
+                )
+                KrtCheckbox(
+                    checked = state.useSecondary,
+                    onCheckedChange = { state.chooseAssistance(appScope, state.usePrimary, it) },
+                    label = Preflight.MODEL_VERIFY,
+                    enabled = state.canChooseAssistance,
+                )
             }
-            Spacer(Modifier.height(14.dp))
-            ScBanner(state)
+            if (state.assistanceEnabled) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    OllamaCard(state, appScope, Modifier.weight(1f))
+                    HardwareCard(state, appScope, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(14.dp))
+                ScBanner(state)
+            }
         }
 
         if (helpOpen) {
@@ -325,14 +343,14 @@ private fun HardwareCard(state: RefineryUiState, appScope: CoroutineScope, modif
                     Spacer(Modifier.height(8.dp))
                     KrtRadio(
                         selected = state.fallback == FallbackChoice.LOW_VRAM,
-                        label = strings.rfFallbackLowVram(Preflight.MODEL_MINIMUM),
+                        label = strings.rfFallbackLowVram(state.selectedModel),
                         onSelect = { state.fallback = FallbackChoice.LOW_VRAM },
                     )
                     Spacer(Modifier.height(6.dp))
                     KrtRadio(
                         selected = state.fallback == FallbackChoice.CPU,
                         label = strings.rfFallbackCpu(
-                            Preflight.etaSecondsPerImage(Preflight.MODEL_MINIMUM, gpuMode = false),
+                            Preflight.etaSecondsPerImage(state.selectedModel, gpuMode = false),
                         ),
                         onSelect = { state.fallback = FallbackChoice.CPU },
                     )

@@ -32,6 +32,32 @@ class QuotedRowRepairTest {
     }
 
     @Test
+    fun `a stable recheck can correct a shared quality error on a disabled row`() {
+        val row = first.copy(quality = "518", qty = "323", refine = "OFF", yield_ = "--")
+        val stitch = StitchResult(null, true, "500", "177", null, null, listOf(row))
+        val checked = CrossModelVerify.merge(stitch, stitch)
+        val evidence = mapOf(0 to PanelOcr.RowReading(510, 323, null))
+        val ocr = OcrCrossCheck.Result(evidence, emptySet(), false, stable = evidence)
+        val result = Validation.validateWithOcr(stitch, checked, ocr)
+        assertEquals(510, result.goods.single().quality)
+        assertTrue(ExtractWarning.OCR_RECHECKED in result.warnings)
+    }
+
+    @Test
+    fun `a stable recheck and a smaller peer can support a disputed yield`() {
+        val primary = first.copy(qty = "547", yield_ = "286")
+        val second = primary.copy(yield_ = "266")
+        val peer = sibling.copy(qty = "207", yield_ = "101")
+        val stitch = StitchResult(null, true, "754", "754", null, null, listOf(primary, peer))
+        val checked = CrossModelVerify.merge(stitch, stitch.copy(rows = listOf(second, peer)))
+        val evidence = mapOf(0 to PanelOcr.RowReading(420, 547, 266), 1 to PanelOcr.RowReading(600, 207, 101))
+        val ocr = OcrCrossCheck.Result(evidence, emptySet(), false, stable = evidence)
+        val result = Validation.validateWithOcr(stitch, checked, ocr)
+        assertEquals(266L, result.goods.first().outputQuantity)
+        assertTrue(ExtractWarning.VERIFY_MISMATCH !in result.warnings)
+    }
+
+    @Test
     fun `a verifier and OCR agreement supported by a larger peer resolves an overlapping yield`() {
         val result = validate(primary = first.copy(contested = true))
         assertEquals(100L, result.goods.first().outputQuantity)

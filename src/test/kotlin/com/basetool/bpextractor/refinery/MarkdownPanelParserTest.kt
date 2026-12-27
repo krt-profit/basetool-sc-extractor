@@ -201,6 +201,8 @@ class PanelValuesTest {
     fun `durations parse hour-minute and day-hour-minute forms`() {
         assertEquals(20L * 60 + 58, PanelValues.toDurationMinutes("20H 58M"))
         assertEquals(58L, PanelValues.toDurationMinutes("58m"))
+        assertEquals(28L, PanelValues.toDurationMinutes("28m 41s"))
+        assertNull(PanelValues.toDurationMinutes("28m 60s"))
         assertEquals(26L * 60 + 3, PanelValues.toDurationMinutes("1D 2H 3M"))
         assertNull(PanelValues.toDurationMinutes("--"))
         assertNull(PanelValues.toDurationMinutes("soon"))

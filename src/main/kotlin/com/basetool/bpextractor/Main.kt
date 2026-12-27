@@ -923,7 +923,6 @@ private fun guiMain() = application {
         }
     }
     var modelUpdateDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { refinery.checkModelUpdates(appScope) }
 
     fun installUpdate(info: UpdateInfo) {
         update = UpdateUiState.Downloading(info, 0L, info.msiSizeBytes)

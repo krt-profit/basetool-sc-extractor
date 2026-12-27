@@ -32,6 +32,7 @@ import com.basetool.bpextractor.refinery.PipelineStage
 import com.basetool.bpextractor.refinery.Preflight
 import com.basetool.bpextractor.refinery.RefineryPipeline
 import com.basetool.bpextractor.refinery.RegistryVersion
+import com.basetool.bpextractor.refinery.SetupOcr
 import com.basetool.bpextractor.refinery.TierDecision
 import com.basetool.bpextractor.refinery.Validation
 import com.basetool.bpextractor.refinery.WindowsGpuProbe
@@ -39,8 +40,10 @@ import com.basetool.bpextractor.refinery.model.RefineryExtract
 import com.basetool.bpextractor.refinery.model.RefineryExtractGood
 import com.basetool.bpextractor.refinery.model.RefineryExtractOrder
 import com.basetool.bpextractor.ui.i18n.Strings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -145,6 +148,24 @@ class RefineryUiState(
     var fallback by mutableStateOf(FallbackChoice.LOW_VRAM)
     var scAcknowledged by mutableStateOf(false)
     private var preflightRan = false
+    private var probe: Job? = null
+    var usePrimary by mutableStateOf(false)
+        internal set
+    var useSecondary by mutableStateOf(false)
+        internal set
+    val assistanceEnabled get() = usePrimary || useSecondary
+    val canChooseAssistance get() = !modelTaskRunning && ollamaStatus !is OllamaStatus.Pulling
+
+    fun chooseAssistance(scope: CoroutineScope, primary: Boolean, secondary: Boolean) {
+        if (!canChooseAssistance) return
+        probe?.cancel()
+        usePrimary = primary
+        useSecondary = secondary
+        verifyAvailable = false
+        preflightRan = false
+        ollamaStatus = OllamaStatus.Checking
+        runPreflight(scope)
+    }
 
     var folder by mutableStateOf("")
 
@@ -266,6 +287,7 @@ class RefineryUiState(
     /** The model the run will use: the auto decision, overridden by the §5.1 fallback radio. */
     val selectedModel: String
         get() {
+            if (!usePrimary && useSecondary) return Preflight.MODEL_VERIFY
             val d = decision ?: return Preflight.MODEL_RECOMMENDED
             return if (d.tier == HardwareTier.RECOMMENDED) d.model else Preflight.MODEL_MINIMUM
         }
@@ -284,45 +306,35 @@ class RefineryUiState(
     var verifyAvailable by mutableStateOf(false)
         internal set
 
-    /**
-     * The cross-model verify partner for this run, or `null`: set only on the recommended tier on the GPU
-     * and when the partner model is already installed.
-     */
     val verifyModel: String?
-        get() = Preflight.MODEL_VERIFY.takeIf {
-            it != selectedModel && gpuMode && selectedModel == Preflight.MODEL_RECOMMENDED && verifyAvailable
-        }
+        get() = Preflight.MODEL_VERIFY.takeIf { usePrimary && useSecondary && verifyAvailable }
+
+    private val requested: List<String>
+        get() = listOfNotNull(selectedModel.takeIf { usePrimary }, Preflight.MODEL_VERIFY.takeIf { useSecondary })
+
+    val recognitionLabel get() = (listOf(SetupOcr.MODEL) + requested).joinToString(" + ")
 
     /** Per-image ETA for the effective model and mode, in seconds. */
     val etaSecondsPerImage: Int
-        get() = Preflight.etaSecondsPerImage(selectedModel, gpuMode) +
+        get() = if (!assistanceEnabled) 1 else Preflight.etaSecondsPerImage(selectedModel, gpuMode) +
             (if (verifyModel != null) Preflight.ETA_GPU_MINIMUM_S else 0)
 
-    /** True when the §5.1 CTA may enable: Ollama ready AND the SC warning is acknowledged. */
+    /** Only selected assistants require a successful preflight. */
     val preflightReady: Boolean
-        get() = ollamaStatus == OllamaStatus.Ready &&
+        get() = !assistanceEnabled || ollamaStatus == OllamaStatus.Ready && verifyOffer == null &&
             (hardware?.scRunning != true || scAcknowledged)
 
     /** Run (or re-run) the §5.1 probes: hardware snapshot + Ollama reachability + model check. */
     fun runPreflight(scope: CoroutineScope, force: Boolean = false) {
-        if (preflightRan && !force) return
+        if (!assistanceEnabled || preflightRan && !force) return
         preflightRan = true
         ollamaStatus = OllamaStatus.Checking
-        scope.launch { probeThenCheck() }
+        probe?.cancel()
+        probe = scope.launch { probeThenCheck() }
     }
 
-    /**
-     * The start screen's silent model-update check: the tier and the Ollama probe without marking the
-     * preflight as run, so opening the refinery tab still runs it afresh. A failure only means no offer.
-     */
-    fun checkModelUpdates(scope: CoroutineScope) {
-        if (preflightRan) return
-        scope.launch { probeThenCheck(unlessPreflightRan = true) }
-    }
-
-    private suspend fun probeThenCheck(unlessPreflightRan: Boolean = false) {
+    private suspend fun probeThenCheck() {
         val snapshot = withContext(Dispatchers.IO) { probeHardware() }
-        if (unlessPreflightRan && preflightRan) return
         hardware = snapshot
         val auto = Preflight.decide(snapshot.gpu?.vramBytes)
         decision = auto
@@ -332,8 +344,10 @@ class RefineryUiState(
 
     /** Re-check Ollama only (the §5.1 "Erneut prüfen" ghost action + after endpoint edits). */
     fun recheckOllama(scope: CoroutineScope) {
+        if (!assistanceEnabled) return
+        probe?.cancel()
         ollamaStatus = OllamaStatus.Checking
-        scope.launch { checkOllama() }
+        probe = scope.launch { checkOllama() }
     }
 
     private suspend fun checkOllama() {
@@ -342,6 +356,7 @@ class RefineryUiState(
         val installed = try {
             withContext(Dispatchers.IO) { client.installedModels() }
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             ollamaStatus = OllamaStatus.Unreachable(t.message ?: t::class.simpleName ?: "?")
             return
         }
@@ -363,13 +378,12 @@ class RefineryUiState(
 
     /** Asks the registry, once per session, for the current version of every installed model this tier uses. */
     private suspend fun askRegistry() {
-        val tier = decision?.tier ?: return
-        val due = Preflight.modelsNeeded(tier).filter { needed ->
+        val due = requested.filter { needed ->
             needed !in registryAsked && installedExtractorModels.any { Preflight.isModel(it.name, needed) }
         }
         for (model in due) {
-            registryAsked += model
             withContext(Dispatchers.IO) { registry.latest(model) }?.let { registryVersions[model] = it }
+            registryAsked += model
         }
     }
 
@@ -379,9 +393,8 @@ class RefineryUiState(
      */
     val updatableModels: List<ModelUpdate>
         get() {
-            val tier = decision?.tier ?: return emptyList()
             if (ollamaStatus != OllamaStatus.Ready) return emptyList()
-            return Preflight.modelsNeeded(tier).mapNotNull { needed ->
+            return requested.mapNotNull { needed ->
                 val installed = installedExtractorModels.firstOrNull { Preflight.isModel(it.name, needed) }
                 val latest = registryVersions[needed]
                 if (installed?.digest == null || latest == null || latest.digest == installed.digest) {
@@ -427,14 +440,10 @@ class RefineryUiState(
     private val modelTaskRunning: Boolean
         get() = modelTask is ModelTask.Pulling || modelTask is ModelTask.Removing
 
-    /**
-     * The verify partner the preflight offers to download: on the recommended tier on the GPU, with the
-     * run's own model ready and the partner missing; `null` otherwise.
-     */
+    /** Offer the second download only when both readers were requested. */
     val verifyOffer: String?
         get() = Preflight.MODEL_VERIFY.takeIf {
-            ollamaStatus == OllamaStatus.Ready && decision?.tier == HardwareTier.RECOMMENDED && gpuMode &&
-                selectedModel == Preflight.MODEL_RECOMMENDED && !verifyAvailable
+            ollamaStatus == OllamaStatus.Ready && usePrimary && useSecondary && !verifyAvailable
         }
 
     /** Installed extractor models this PC's tier never uses; offered for removal, never removed unasked. */
@@ -442,7 +451,9 @@ class RefineryUiState(
         get() {
             val tier = decision?.tier ?: return emptyList()
             if (ollamaStatus != OllamaStatus.Ready) return emptyList()
-            return Preflight.unneededModels(installedExtractorModels, tier)
+            return Preflight.unneededModels(installedExtractorModels, tier).filterNot { model ->
+                requested.any { Preflight.isModel(model.name, it) }
+            }
         }
 
     /** Pulls the offered verify partner ([verifyOffer]); progress and failure land in [modelTask]. */
@@ -720,15 +731,15 @@ class RefineryUiState(
         clearReviewEdits()
         runImages.clear()
         runImages.addAll(snapshot)
-        runVerify = verifyModel != null
+        val selected = requested
+        runVerify = selected.isNotEmpty()
         val pipeline = RefineryPipeline(
-            ollama = clientFor(endpoint),
-            model = selectedModel,
+            ollama = if (selected.isEmpty()) null else clientFor(endpoint),
+            assistants = selected,
             toolVersion = toolVersion,
             isActive = { !cancelRequested },
             numGpu = if (gpuMode) null else 0,
-            verifyModel = verifyModel,
-            germanClient = detectGermanClient(),
+            germanClient = selected.isNotEmpty() && detectGermanClient(),
         )
         val listener = object : PipelineListener {
             override fun onStage(index: Int, name: String, stage: PipelineStage) {

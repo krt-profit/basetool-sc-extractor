@@ -62,8 +62,8 @@ data class PipelineResult(
  * the run is done with it (best-effort).
  */
 class RefineryPipeline(
-    private val ollama: OllamaApi,
-    private val model: String,
+    private val ollama: OllamaApi? = null,
+    private val model: String = SetupOcr.MODEL,
     private val toolVersion: String,
     /** Injectable clock (the contract's `generatedAt`); tests pin it. */
     private val now: () -> Instant = Instant::now,
@@ -85,6 +85,7 @@ class RefineryPipeline(
     private val ocr: () -> PanelOcr? = { OcrModels.get() },
     /** Whether the captures come from a German-language client ([PanelReader.PROMPT_GERMAN_CLIENT]). */
     private val germanClient: Boolean = false,
+    private val assistants: List<String> = emptyList(),
 ) {
 
     /**
@@ -94,8 +95,18 @@ class RefineryPipeline(
      */
     fun extract(inputs: List<PipelineInput>, listener: PipelineListener = object : PipelineListener {}): PipelineResult {
         require(inputs.isNotEmpty()) { "no input images" }
-        val reader = PanelReader(ollama, model, numGpu, germanClient)
-        if (germanClient) listener.onLog("· Read — German client (user.cfg): the prompt also names the German panel labels")
+        val setup = if (model == SetupOcr.MODEL) SetupOcr(checkNotNull(ocr()) { "Bundled OCR unavailable" }) else null
+        fun vision(tag: String) = PanelReader(requireNotNull(ollama), tag, numGpu, germanClient)
+        val reader = if (setup == null) vision(model) else null
+        val assist = setup?.let {
+            OcrAssistance(
+                assistants,
+                read = { tag, image -> vision(tag).readPanel(toBase64Png(image)) },
+                unload = { unload(it, listener) },
+                isActive = isActive,
+            )
+        }
+        if (germanClient && (reader != null || assistants.isNotEmpty())) listener.onLog("· Read — German client (user.cfg): the prompt also names the German panel labels")
 
         val reads = mutableListOf<ImageRead>()
         val sourceImages = mutableListOf<RefineryExtractImage>()
@@ -128,31 +139,35 @@ class RefineryPipeline(
             listener.onLog("· Normalize — $name: ${prepared.readImage.width}×${prepared.readImage.height} (${prepared.cropMode})")
 
             listener.onStage(index, name, PipelineStage.READ)
-            var panelB64 = toBase64Png(prepared.readImage)
-            var panel = reader.readPanel(panelB64)
+            var scan = setup?.read(prepared.readImage)
+            var panelB64 = reader?.let { toBase64Png(prepared.readImage) }
+            var panel = scan?.panel ?: reader?.readPanel(requireNotNull(panelB64))
             if (box != null && panel.lacksQuantities()) {
                 val extentBox = Locate.terminalExtentBox(input.image)
                 if (extentBox != null && extentBox != box) {
                     val rescued = Locate.prepare(input.image, extentBox)
-                    val rescuedB64 = toBase64Png(rescued.readImage)
-                    val rescuedPanel = reader.readPanel(rescuedB64)
+                    val rescuedScan = setup?.read(rescued.readImage)
+                    val rescuedB64 = reader?.let { toBase64Png(rescued.readImage) }
+                    val rescuedPanel = rescuedScan?.panel ?: reader?.readPanel(requireNotNull(rescuedB64))
                     if (!rescuedPanel.lacksQuantities()) {
                         listener.onLog(
                             "· Locate — $name: per-panel crop read no numbers (clipped), " +
                                 "rescued via the terminal extent ${extentBox.width}×${extentBox.height}",
                         )
                         prepared = rescued
+                        scan = rescuedScan
                         panelB64 = rescuedB64
                         panel = rescuedPanel
                     }
                 }
             }
             panels[name] = prepared.readImage
-            if (verifyModel != null) {
+            assist?.register(name, scan)
+            if (verifyModel != null && panelB64 != null) {
                 verifyQueue += name to panelB64
             }
             if (!locationRead && prepared.locationImage != null) {
-                location = reader.readLocation(toBase64Png(prepared.locationImage))
+                location = setup?.location(prepared.locationImage) ?: reader?.readLocation(toBase64Png(prepared.locationImage))
                 locationRead = true
                 listener.onLog("· Location — $name: ${location ?: "not readable"}")
             }
@@ -177,24 +192,32 @@ class RefineryPipeline(
             listener.onImageDone(index, outcome)
         }
 
+        assist?.check(panels, reads, listener)
+        if (assist != null && assist.used.isNotEmpty()) {
+            for ((index, outcome) in outcomes.withIndex()) {
+                if (outcome.quoted != null) continue
+                val recovered = reads.firstOrNull { it.imageName == outcome.name }?.panel ?: continue
+                outcomes[index] = outcome.copy(quoted = recovered.quoted, rows = recovered.rows.count { !it.partial })
+                listener.onImageDone(index, outcomes[index])
+            }
+        }
         check(reads.isNotEmpty()) { "none of the ${inputs.size} image(s) produced a readable panel" }
 
         var stitched = Stitcher.stitch(reads, panels)
-        val crossCheck = if (verifyModel != null) {
+        val crossCheck = if (reader != null && verifyModel != null) {
             unload(model, listener)
             runVerifyPass(verifyQueue, stitched, listener)
         } else {
             null
         }
-        unload(verifyModel ?: model, listener)
+        if (reader != null) unload(verifyModel ?: model, listener)
         if (crossCheck != null) {
             stitched = stitched.copy(rows = crossCheck.rows)
         }
-        val ocrResult = ocr()?.let { engine ->
+        val ocrResult = if (setup != null) null else ocr()?.let { engine ->
             runCatching {
                 OcrCrossCheck.read(
                     stitched.rows, panels, engine, PanelValues.toQuantity(stitched.toRefine),
-                    singleModel = crossCheck == null,
                 )
             }
                 .onFailure { listener.onLog("⚠ OCR — cross-check failed (${it.message}), keeping the VLM read") }
@@ -203,7 +226,8 @@ class RefineryPipeline(
         if (ocrResult != null) {
             listener.onLog("· OCR — cross-checked ${ocrResult.readings.size} row(s) against the classical reader")
         }
-        val validated = Validation.validateWithOcr(stitched, crossCheck, ocrResult)
+        val base = Validation.validateWithOcr(stitched, crossCheck, ocrResult)
+        val validated = assist?.flag(base, reads) ?: base
         listener.onLog("✓ Stitch — ${validated.goods.size} row(s) from ${reads.size} read(s)")
         if (validated.warnings.isNotEmpty()) {
             listener.onLog("⚠ Validation — ${validated.warnings.joinToString(", ")}")
@@ -212,7 +236,7 @@ class RefineryPipeline(
         val extract = RefineryExtract(
             tool = TOOL,
             toolVersion = toolVersion,
-            model = model,
+            model = (listOf(model) + assist?.used.orEmpty()).joinToString("+"),
             generatedAt = now().truncatedTo(ChronoUnit.SECONDS).toString(),
             orders = listOf(validated.toContractOrder(sourceImages, location)),
         )
@@ -221,7 +245,7 @@ class RefineryPipeline(
 
     /** Best-effort model release — a failed unload must never fail the run. */
     private fun unload(model: String, listener: PipelineListener) {
-        runCatching { ollama.unload(model) }
+        runCatching { requireNotNull(ollama).unload(model) }
             .onFailure { listener.onLog("⚠ Unload — $model: ${it.message} (model stays on its keep_alive TTL)") }
     }
 
@@ -236,7 +260,7 @@ class RefineryPipeline(
         stitched: StitchResult,
         listener: PipelineListener,
     ): CrossModelVerify.Outcome? {
-        val verifier = PanelReader(ollama, verifyModel!!, numGpu, germanClient)
+        val verifier = PanelReader(requireNotNull(ollama), verifyModel!!, numGpu, germanClient)
         return try {
             val secondReads = mutableListOf<ImageRead>()
             queue.forEachIndexed { i, (name, b64) ->

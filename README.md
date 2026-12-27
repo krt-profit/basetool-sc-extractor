@@ -12,8 +12,8 @@ the DE/EN switch in the title bar):
 - **Blueprints** — reads the `Game.log` files to extract **which blueprints a
   player has received** (inspired by the "SCMDB Log Watcher", deliberately focused
   on blueprints — mission data is not evaluated).
-- **Refinery** — reads **refinery work-order data from SETUP screenshots** via a
-  local AI model (Ollama VLM) and produces a `RefineryExtract` JSON that
+- **Refinery** — reads **refinery work-order data from SETUP screenshots** using
+  built-in local OCR and produces a `RefineryExtract` JSON that
   pre-fills the Basetool's form when you create a refinery work order (epic
   krt-profit/basetool#439).
 
@@ -213,22 +213,24 @@ toggles, location, method, cost and duration — and exports a
 otherwise from the file's modification date) — the Basetool takes the capture time
 of the last screenshot as the work order's **start time**.
 
-**Prerequisite: Ollama (local AI model).** The images are **never** uploaded — the
-evaluation runs entirely locally via [Ollama](https://ollama.com):
+**Local OCR is ready to use.** The app bundles the PP-OCRv6 Small neural text
+detector and recognizer. They run locally on the CPU without Ollama, an external
+model download or a dedicated GPU. Both optional vision models start disabled.
+With both boxes clear, refinery extraction skips Ollama and its model registry.
 
-1. Install Ollama from ollama.com and start it (`ollama serve`, default port
-   11434).
-2. Pull the model: `ollama pull qwen3-vl:8b-instruct` — or simply let the app do
-   it: the **preflight** detects a missing model and downloads it on click, with a
-   progress indicator. On the recommended tier it also offers the optional second-check
-   model (`qwen3.5:9b`), and it offers to remove extractor models this PC no longer needs
-   (e.g. `qwen3-vl:4b-instruct` on a recommended-tier PC). Nothing is removed without
-   your confirmation, and models the extractor does not use are never touched.
-   When Ollama publishes a new version of a model the extractor uses, the preflight offers
-   the update. For that it reads the model's public manifest from `registry.ollama.ai`; only
-   the model name is sent.
+**Optional checks for uncertain captures.** Select Qwen3-VL, Qwen3.5 or both
+in preflight. Install [Ollama](https://ollama.com) locally and start it
+(`ollama serve`, default port 11434). The app offers to download missing
+models on request. For selected installed models it checks public manifests
+at `registry.ollama.ai` using the model name. You can deselect both readers
+and continue with OCR if Ollama is unavailable.
 
-**Hardware tiers** (detected and pre-selected automatically by the app):
+Only ambiguous or unreadable panels go to the configured Ollama endpoint.
+Keep the default loopback address for local inference. With both readers
+selected, `qwen3.5:9b` checks only cases left open by Qwen3-VL. You can
+also select it on its own. It needs a separate download of about 6.6 GB.
+
+**Qwen3-VL hardware tiers** (estimated time for a model call):
 
 | Tier | GPU VRAM | Model | Time per image (measured) |
 |---|---|---|---|
@@ -238,7 +240,7 @@ evaluation runs entirely locally via [Ollama](https://ollama.com):
 
 **Important for good results:**
 
-- **Close Star Citizen first.** The AI model and the game share GPU and VRAM —
+- **For optional GPU checks, close Star Citizen first.** The AI model and the game share GPU and VRAM —
   with SC running you risk stutter up to a crash, and very slow extraction. The
   preflight detects a running `StarCitizen.exe` and warns (you can continue, but
   have to confirm deliberately).
@@ -270,26 +272,20 @@ evaluation runs entirely locally via [Ollama](https://ollama.com):
   newest work order) is read.
 
 The extraction processes **one image at a time** (throttling), shows the stages
-*Locate → Normalize → Read* per image (plus *Verify* when a second model
-cross-checks the read — on the recommended tier, once `qwen3.5:9b` is installed;
-the preflight offers it, 6.6 GB) and ends in a review step: check every value that was read
+*Locate → Normalize → Read* per image and *Verify* for optional checks.
+Review each value
 together with its derived confidence, then either **Send to Basetool** (afterwards
 **Open in basetool** takes you to the pre-filled form) or **Export as JSON** and
 import the file as described
 above. Either way the work order is only stored once you confirm it in the
 Basetool.
 
-The reader retries a missed numeric cell when the surrounding columns and rows
-establish its position. It checks disputed zeroes and eights against the shape of
-the digits. With a second model enabled, it can also resolve a disputed
-quantity or yield when the second model, OCR and the yield rate of a larger
-batch of the same material agree.
-
-Without a second model, the bundled OCR reader rechecks disputed cells with
-different contrast and padding. It needs a matching neighbouring row. A quality
-correction also requires matching amounts, and a quantity or yield correction
-needs support from another batch of the same material. These corrections appear
-in the review step with reduced confidence.
+The reader retries missed cells at the positions established by the table
+headers and checks ambiguous digits with alternate crops. An optional reader
+can fill missing values when the material and other visible numbers match.
+It can also recover an unreadable panel for review. Uncertain readings are
+flagged even when a model supplies a value. Review the highlighted rows and
+check that every material is present.
 Check these rows against the screenshots before sending. The reader also fixes
 spacing and repeated letters when only one known ore name fits the visible text.
 

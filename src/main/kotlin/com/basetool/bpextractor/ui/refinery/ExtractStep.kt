@@ -68,7 +68,7 @@ fun ExtractStep(state: RefineryUiState, appScope: CoroutineScope) {
         overline = strings.rfStepOverline(3),
         title = strings.rfExtractTitle,
         scrollBody = false,
-        headRight = { KrtChip(state.selectedModel, ChipTone.PRIMARY) },
+        headRight = { KrtChip(state.recognitionLabel, ChipTone.PRIMARY) },
         footer = {
             if (state.running) {
                 GhostButton(strings.rfCancel, onClick = { state.cancelRequested = true })
