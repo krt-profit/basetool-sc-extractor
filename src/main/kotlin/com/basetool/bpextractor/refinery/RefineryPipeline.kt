@@ -191,7 +191,12 @@ class RefineryPipeline(
             stitched = stitched.copy(rows = crossCheck.rows)
         }
         val ocrResult = ocr()?.let { engine ->
-            runCatching { OcrCrossCheck.read(stitched.rows, panels, engine, PanelValues.toQuantity(stitched.toRefine)) }
+            runCatching {
+                OcrCrossCheck.read(
+                    stitched.rows, panels, engine, PanelValues.toQuantity(stitched.toRefine),
+                    singleModel = crossCheck == null,
+                )
+            }
                 .onFailure { listener.onLog("⚠ OCR — cross-check failed (${it.message}), keeping the VLM read") }
                 .getOrNull()
         }

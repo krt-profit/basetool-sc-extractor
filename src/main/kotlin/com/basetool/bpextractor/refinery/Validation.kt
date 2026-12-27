@@ -112,6 +112,9 @@ enum class ExtractWarning {
 
     /** Digit shapes disambiguated a quality or an inert quantity. */
     DIGIT_CORRECTED,
+
+    /** A disputed cell passed the single-model OCR and row consistency checks. */
+    OCR_RECHECKED,
 }
 
 /** The validated order: contract-ready goods + order fields + warnings + layout confidence. */
@@ -490,6 +493,7 @@ object Validation {
             glyphVeto = result.glyphVeto,
             qtyOcrWitness = result.qtyWitness,
             digitFixes = result.digitFixes,
+            recheck = result.takeIf { checked == null && it.stable.isNotEmpty() },
         )
     }
 
@@ -506,6 +510,7 @@ object Validation {
         /** [OcrCrossCheck]: per row, the confusable QTY edit the OCR read instead of the VLM's value. */
         qtyOcrWitness: Map<Int, Long> = emptyMap(),
         digitFixes: Map<Int, OcrCrossCheck.DigitFix> = emptyMap(),
+        recheck: OcrCrossCheck.Result? = null,
     ): ValidatedOrder {
         val warnings = mutableSetOf<ExtractWarning>()
         if (stitch.scrollGap) warnings += ExtractWarning.SCROLL_GAP
@@ -573,6 +578,9 @@ object Validation {
             )
         }
 
+        if (recheck != null && QuotedRowRepair.recheckAmounts(stitch, goods, recheck)) {
+            warnings += ExtractWarning.OCR_RECHECKED
+        }
         val ratioOutliers = yieldRatioOutliers(goods)
         if (ratioOutliers.isNotEmpty()) {
             warnings += ExtractWarning.YIELD_RATIO_OUTLIER
@@ -651,6 +659,9 @@ object Validation {
                 is OcrCrossCheck.DigitFix.InertQuantity -> row.copy(inputQuantity = fix.value, confidence = confidence)
             }
             warnings += ExtractWarning.DIGIT_CORRECTED
+        }
+        if (recheck != null && QuotedRowRepair.recheckQuality(stitch, goods, recheck)) {
+            warnings += ExtractWarning.OCR_RECHECKED
         }
         val qualityFix = resolveQuality(goods, crossCheck?.secondaryRows ?: emptyList(), ocr - digitFixes.keys)
         if (qualityFix.corrected.isNotEmpty()) {

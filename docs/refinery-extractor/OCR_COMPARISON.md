@@ -51,19 +51,34 @@ They do not predict accuracy on refinery orders.
   unique alternative and a neighbouring row from the same capture. A correction
   lowers confidence and raises a review warning.
 - [QuotedRowRepair](../../src/main/kotlin/com/basetool/bpextractor/refinery/QuotedRowRepair.kt)
-  checks a single disputed digit in a quoted, enabled row. The verifier and OCR must
+  checks a single disputed digit in a quoted, enabled row. With verification enabled,
+  the verifier and OCR must
   agree on quality, quantity and yield. A changed quantity also needs a unique OCR
   candidate anchored by a neighbouring row. At least one other OCR-confirmed batch of
   the same material must be at least as large as both readings. Every such batch must
   predict the proposed yield within 1.5 units and miss the original by more than two.
   A contradictory glyph blocks the correction. A shortfall against the header alone
   cannot establish an error because the list can extend beyond the screenshot.
+- Without a verifier, [CellRecheck](../../src/main/kotlin/com/basetool/bpextractor/refinery/CellRecheck.kt)
+  tests whether the same OCR reading survives a contrast change and a padded crop.
+  These reads measure stability and count as one OCR source. A unique quantity and
+  an adjacent matching row anchor the cells. Both amounts must match after other
+  repairs before a three-digit quality can change. A visible `--` can confirm that
+  the yield is absent. Amount changes require unchanged quality and the same rate
+  checks as above. For yield alone, the reference batch may be as small as one third
+  of the target batch. Corrections lower confidence and raise `OCR_RECHECKED`.
+- At a scroll boundary two distinct matching quality and quantity pairs can anchor
+  a clipped inert row with conflicting zero and eight readings. The disagreement
+  stays visible in review.
 - [ScrollCoverage](../../src/main/kotlin/com/basetool/bpextractor/refinery/ScrollCoverage.kt)
   compares the [visible intervals](https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/recognition/src/scroll_coverage.rs#L128-L179)
   of the captures. Missing starts, ends and gaps between disjoint fragments
   trigger a warning when the uncovered interval exceeds one row plus tolerance.
   Dim tracks need the expected vertical extent at the right edge of the panel.
-  A weak or inconsistent track leaves coverage unknown. No rows are invented.
+  When a bright track fades along its right edge, adjacent columns must agree on
+  the thumb's pixel position. A majority of columns must span the thumb, and a
+  majority of those must support each track endpoint.
+  A weak or inconsistent signal leaves coverage unknown. No rows are invented.
 - [MaterialNames](../../src/main/kotlin/com/basetool/bpextractor/refinery/MaterialNames.kt)
   accepts spacing and repetition repairs only for a unique known ore. The vocabulary
   comes from the [commodity catalogue](https://api.star-citizen.wiki/commodities).

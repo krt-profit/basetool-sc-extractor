@@ -85,6 +85,10 @@ class PanelOcr private constructor(
         return PanelNumbers(readings, qtyColumn, allNumbers, cells, table)
     }
 
+    internal fun stable(panel: BufferedImage, cell: NumCell): Boolean =
+        cell.symbols.size == cell.digits.length &&
+            CellRecheck.stable(cellImage(panel, cell), cell.digits, reader::readNumber)
+
     /** The pixels of one recognized [cell] in [panel], clamped to the panel. */
     fun cellImage(panel: BufferedImage, cell: NumCell): BufferedImage = cell.rectified ?: crop(panel, cell.box)
 

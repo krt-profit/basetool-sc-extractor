@@ -23,9 +23,11 @@ internal class RowAlignment(
     }
 
     /** A disputed quantity requires a unique candidate beside an independently matched row. */
-    fun alternative(index: Int, witness: Long): PanelOcr.RowReading? {
+    fun alternative(index: Int, witness: Long): PanelOcr.RowReading? = anchoredRow(index, witness)?.reading()
+
+    fun anchoredRow(index: Int, witness: Long): NumericTable.Row? {
         val position = table.indices.singleOrNull { table[it].quantity?.value == witness } ?: return null
-        return table[position].reading()?.takeIf { anchored(index, position) }
+        return table[position].takeIf { anchored(index, position) }
     }
 
     /** Inert quantities can be detected alone when both zero cells are too small. */

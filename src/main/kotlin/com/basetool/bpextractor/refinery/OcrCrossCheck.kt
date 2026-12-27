@@ -48,6 +48,8 @@ object OcrCrossCheck {
         val digitFixes: Map<Int, DigitFix> = emptyMap(),
         /** Complete OCR rows anchored independently of a disputed quantity. */
         val alternatives: Map<Int, PanelOcr.RowReading> = emptyMap(),
+        /** Anchored disagreements that survive both crop variations. */
+        val stable: Map<Int, PanelOcr.RowReading> = emptyMap(),
     )
 
     fun read(
@@ -55,6 +57,7 @@ object OcrCrossCheck {
         panels: Map<String, BufferedImage>,
         ocr: PanelOcr,
         toRefine: Long?,
+        singleModel: Boolean = false,
     ): Result {
         val cache = HashMap<String, PanelOcr.PanelNumbers>()
         val readings = HashMap<Int, PanelOcr.RowReading>()
@@ -62,6 +65,7 @@ object OcrCrossCheck {
         val qtyWitness = HashMap<Int, Long>()
         val fixes = mutableMapOf<Int, DigitFix>()
         val alternatives = mutableMapOf<Int, PanelOcr.RowReading>()
+        val stable = mutableMapOf<Int, PanelOcr.RowReading>()
         val allVlmQtys = rows.mapNotNull { PanelValues.toQuantity(it.qty) }
 
         rows.forEachIndexed { i, row ->
@@ -104,6 +108,10 @@ object OcrCrossCheck {
                     }
                 }
             }
+            if (singleModel && unique && row.quotedRead && !Validation.isInertRow(row.name) && i !in fixes) {
+                val candidate = alignment.anchoredRow(i, qtyWitness[i] ?: qty) ?: return@forEachIndexed
+                CellRecheck.read(row, candidate) { ocr.stable(panel, it) }?.let { stable[i] = it }
+            }
         }
 
         val toRefineContested = toRefine != null &&
@@ -119,6 +127,6 @@ object OcrCrossCheck {
             GlyphTopology.arbitrate(ocr.cellImage(panel, cell), from.toString(), to.toString()) == from.toString()
         }
 
-        return Result(readings, qtyContested, toRefineContested, glyphVeto, qtyWitness, fixes, alternatives)
+        return Result(readings, qtyContested, toRefineContested, glyphVeto, qtyWitness, fixes, alternatives, stable)
     }
 }

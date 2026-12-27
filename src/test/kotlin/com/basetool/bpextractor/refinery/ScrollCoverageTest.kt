@@ -80,6 +80,36 @@ class ScrollCoverageTest {
     }
 
     @Test
+    fun `a fading track still has a consistent thumb across adjacent columns`() {
+        fun faded(column: Int, shift: Int = 0): Boolean {
+            val image = capture(0 until 25, columns = listOf(column))
+            for (y in 400 until 700) {
+                image.setRGB(column + 1, y, when (y) {
+                    in 400 + shift until 475 + shift -> Color.WHITE.rgb
+                    in 400 until 630 -> Color.GRAY.rgb
+                    else -> Color.BLACK.rgb
+                })
+            }
+            return Stitcher.stitch(listOf(first), mapOf(first.imageName to image)).scrollGap
+        }
+        assertTrue(faded(580))
+        assertFalse(faded(580, shift = 50))
+        assertFalse(faded(420))
+    }
+
+    @Test
+    fun `opposite ends of a track can fade in different columns`() {
+        val image = capture(30 until 65, columns = listOf(580))
+        for (y in 400 until 480) image.setRGB(580, y, Color.BLACK.rgb)
+        for (y in 610 until 700) image.setRGB(582, y, Color.BLACK.rgb)
+        assertTrue(Stitcher.stitch(listOf(first), mapOf(first.imageName to image)).scrollGap)
+        for (x in 581..582) {
+            for (y in 550 until 700) image.setRGB(x, y, Color.BLACK.rgb)
+        }
+        assertFalse(Stitcher.stitch(listOf(first), mapOf(first.imageName to image)).scrollGap)
+    }
+
+    @Test
     fun `duplicate captures add no coverage`() {
         val duplicate = read("copy", 0)
         val result = Stitcher.stitch(listOf(first, duplicate, last), panels + ("copy" to top))

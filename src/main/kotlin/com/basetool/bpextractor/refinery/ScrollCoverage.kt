@@ -5,7 +5,7 @@ import kotlin.math.abs
 
 /** Checks material-list coverage using a bright scrollbar thumb on a continuous, dimmer track. */
 internal object ScrollCoverage {
-    private const val DIM_TRACK_LEFT = 0.9
+    private const val RIGHT_EDGE = 0.9
     private val DIM_TRACK_TOP = 0.38..0.48
     private val DIM_TRACK_BOTTOM = 0.68..0.82
     private enum class Contrast(val track: Int, val thumb: Int) {
@@ -51,25 +51,52 @@ internal object ScrollCoverage {
         return false
     }
 
+    private data class Track(val top: Int, val bottom: Int, val start: Int, val end: Int, val contrast: Contrast) {
+        fun window(): Window {
+            val length = (bottom - top).toDouble()
+            return Window((start - top) / length, (end - top) / length)
+        }
+    }
+
     /** Only one narrow band of adjacent columns may describe the scrollbar. */
     private fun window(panel: BufferedImage): Window? {
-        var result: Window? = null
-        var count = 0
+        val tracks = mutableListOf<Track>()
         var previousX = -1
         for (x in panel.width / 2 until panel.width) {
             val candidate = column(panel, x, Contrast.BRIGHT)
-                ?: if (x >= panel.width * DIM_TRACK_LEFT) column(panel, x, Contrast.DIM) else null
+                ?: if (x >= panel.width * RIGHT_EDGE) column(panel, x, Contrast.DIM) else null
             if (candidate == null) continue
-            if (result != null && (x != previousX + 1 || !result.agreesWith(candidate))) return null
-            if (result == null) result = candidate
+            if (previousX >= 0 && x != previousX + 1) return null
+            tracks += candidate
             previousX = x
-            count++
         }
-        return result?.takeIf { count >= 2 && count <= panel.height * MAX_TRACK_WIDTH }
+        if (tracks.size < 2 || tracks.size > panel.height * MAX_TRACK_WIDTH) return null
+        val first = tracks.first().window()
+        if (tracks.all { first.agreesWith(it.window()) }) return first
+        if (previousX - tracks.lastIndex < panel.width * RIGHT_EDGE) return null
+        return fadedWindow(tracks, panel.height)
+    }
+
+    /** A fading edge can shorten the track while the bright thumb stays at the same pixel coordinates. */
+    private fun fadedWindow(tracks: List<Track>, height: Int): Window? {
+        if (tracks.any { it.contrast != Contrast.BRIGHT }) return null
+        val start = tracks.minOf { it.start }
+        val end = tracks.maxOf { it.end }
+        val spanning = tracks.filter { it.top <= start && end <= it.bottom }
+        if (spanning.size <= tracks.size / 2) return null
+        val tolerance = height * EDGE_TOLERANCE
+        if (spanning.any { it.start - start > tolerance || end - it.end > tolerance }) return null
+
+        // Each endpoint must be visible in a strict majority of columns spanning the thumb.
+        val middle = spanning.size / 2
+        val top = spanning.map { it.top }.sorted()[middle]
+        val bottom = spanning.map { it.bottom }.sortedDescending()[middle]
+        if (bottom - top < height * MIN_TRACK_HEIGHT || bottom - top > height * MAX_TRACK_HEIGHT) return null
+        return Track(top, bottom, start, end, Contrast.BRIGHT).window().takeIf { it.size in THUMB_FRACTION }
     }
 
     /** The materials track straddles the middle of SETUP, below the method and above the costs. */
-    private fun column(panel: BufferedImage, x: Int, contrast: Contrast): Window? {
+    private fun column(panel: BufferedImage, x: Int, contrast: Contrast): Track? {
         val height = panel.height
         val middle = (height * TRACK_PROBE_HEIGHT).toInt()
         if (intensity(panel, x, middle) < contrast.track) return null
@@ -88,8 +115,7 @@ internal object ScrollCoverage {
         var end = start + 1
         while (end < bottom && intensity(panel, x, end) >= contrast.thumb) end++
         if ((end until bottom).any { intensity(panel, x, it) >= contrast.thumb }) return null
-        val window = Window((start - top) / length, (end - top) / length)
-        return window.takeIf { it.size in THUMB_FRACTION }
+        return Track(top, bottom, start, end, contrast).takeIf { (end - start) / length in THUMB_FRACTION }
     }
 
     private fun intensity(panel: BufferedImage, x: Int, y: Int): Int {

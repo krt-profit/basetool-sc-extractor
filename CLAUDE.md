@@ -78,7 +78,9 @@ Use an independently reviewed copy of the expected file for accuracy checks. `Gl
 also challenges `DigitEvidence` with artificial zero/eight substitutions on cells that match
 known values. Review each disagreement in the source image. Keep feature reports private.
 For disputed quoted rows, compare the verifier line in the smoke report with the OCR row
-and the other batches of the same material. Check scroll warnings separately because the
+and the other batches of the same material. Repeat the run with `PROMPT_SMOKE_VERIFY_MODEL`
+unset. Check `OCR_RECHECKED` rows against the actual pixels, including quantities in partial
+orders and disabled rows with a visible `--` yield. Check scroll warnings separately because the
 golden JSON records visible rows, header totals and locations only.
 
 A change to **`GlyphTopology`** (the hole-counting 0/6/8/9 reader behind the repair veto,

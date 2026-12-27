@@ -31,6 +31,7 @@ object OcrCandidateEval {
     private val OCR_WARNINGS = setOf(
         ExtractWarning.OCR_CORRECTED,
         ExtractWarning.DIGIT_CORRECTED,
+        ExtractWarning.OCR_RECHECKED,
         ExtractWarning.YIELD_OCR_REPAIRED,
         ExtractWarning.OCR_CONTESTED,
         ExtractWarning.QTY_OCR_CONTESTED,
@@ -138,7 +139,10 @@ object OcrCandidateEval {
     /** Validates [order] with [ocr], or without the cross-reader when null; also returns its readings. */
     private fun validate(order: OrderReads, ocr: PanelOcr?): Pair<ValidatedOrder, OcrCrossCheck.Result?> {
         val result = ocr?.let {
-            OcrCrossCheck.read(order.stitched.rows, order.panels, it, PanelValues.toQuantity(order.stitched.toRefine))
+            OcrCrossCheck.read(
+                order.stitched.rows, order.panels, it, PanelValues.toQuantity(order.stitched.toRefine),
+                singleModel = order.crossCheck == null,
+            )
         }
         val validated = Validation.validateWithOcr(order.stitched, order.crossCheck, result)
         return validated to result

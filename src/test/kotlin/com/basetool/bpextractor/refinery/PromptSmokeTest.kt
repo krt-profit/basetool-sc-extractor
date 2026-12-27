@@ -127,7 +127,10 @@ class PromptSmokeTest {
             }
             orderReads += OcrCandidateEval.OrderReads(folder.name, stitched, crossCheck, panels.toMap())
             val ocrResult = OcrModels.get()?.let { ocr ->
-                OcrCrossCheck.read(stitched.rows, panels, ocr, PanelValues.toQuantity(stitched.toRefine))
+                OcrCrossCheck.read(
+                    stitched.rows, panels, ocr, PanelValues.toQuantity(stitched.toRefine),
+                    singleModel = crossCheck == null,
+                )
             }
             if (ocrResult != null) {
                 report.appendLine(
