@@ -34,6 +34,15 @@ class RowAlignmentTest {
     }
 
     @Test
+    fun `a quoted alternative needs one adjacent anchor and a unique quantity`() {
+        val candidate = observed(20, 38, 330)
+        val matching = listOf(candidate, table[1])
+        assertEquals(38L, RowAlignment(rows, matching).alternative(0, 38)?.qty)
+        assertNull(RowAlignment(rows, matching + candidate).alternative(0, 38))
+        assertNull(RowAlignment(rows, listOf(candidate)).alternative(0, 38))
+    }
+
+    @Test
     fun `an inert witness must be next to a matching row and have no nonzero quality`() {
         val inert = StitchedRow("INERT MATERIALS", "0", "288", "0", "OFF", "panel", true)
         val stitched = rows.take(1) + inert

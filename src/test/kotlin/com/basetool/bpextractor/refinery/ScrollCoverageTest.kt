@@ -14,14 +14,16 @@ class ScrollCoverageTest {
         trackTop: Int = 400,
         trackLength: Int = 300,
         columns: List<Int> = listOf(450),
+        track: Color = Color.GRAY,
+        thumb: Color = Color.WHITE,
     ): BufferedImage {
         val image = BufferedImage(600, height, BufferedImage.TYPE_INT_RGB)
         val graphics = image.createGraphics()
         try {
             for (x in columns) {
-                graphics.color = Color.GRAY
+                graphics.color = track
                 graphics.fillRect(x, trackTop, 3, trackLength)
-                graphics.color = Color.WHITE
+                graphics.color = thumb
                 val top = trackTop + trackLength * position.first / 100
                 graphics.fillRect(x, top, 3, trackLength * (position.last + 1 - position.first) / 100)
             }
@@ -59,6 +61,22 @@ class ScrollCoverageTest {
         assertTrue(Stitcher.stitch(listOf(first), mapOf(first.imageName to top)).scrollGap)
         assertTrue(Stitcher.stitch(listOf(last), mapOf(last.imageName to bottom)).scrollGap)
         assertFalse(Stitcher.stitch(listOf(first), mapOf(first.imageName to capture(6 until 94))).scrollGap)
+    }
+
+    @Test
+    fun `a dim track at the right edge reveals a missing start or end`() {
+        fun dim(range: IntRange, column: Int = 580, thumb: Int = 92): BufferedImage =
+            capture(range, columns = listOf(column), track = Color(42, 42, 42), thumb = Color(thumb, thumb, thumb))
+
+        fun gap(image: BufferedImage) = Stitcher.stitch(listOf(first), mapOf(first.imageName to image)).scrollGap
+
+        assertTrue(gap(dim(26 until 100)))
+        assertTrue(gap(dim(0 until 74)))
+        assertFalse(gap(dim(0 until 74, column = 390)))
+        assertFalse(gap(dim(0 until 74, thumb = 51)))
+        assertFalse(gap(dim(0 until 100)))
+        val overlapping = mapOf("top" to dim(0 until 74), "bottom" to dim(26 until 100))
+        assertFalse(Stitcher.stitch(listOf(first, last), overlapping).scrollGap)
     }
 
     @Test

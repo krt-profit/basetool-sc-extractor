@@ -22,6 +22,12 @@ internal class RowAlignment(
         }
     }
 
+    /** A disputed quantity requires a unique candidate beside an independently matched row. */
+    fun alternative(index: Int, witness: Long): PanelOcr.RowReading? {
+        val position = table.indices.singleOrNull { table[it].quantity?.value == witness } ?: return null
+        return table[position].reading()?.takeIf { anchored(index, position) }
+    }
+
     /** Inert quantities can be detected alone when both zero cells are too small. */
     fun inertCell(index: Int, witness: Long): PanelOcr.NumCell? {
         val position = table.indices.singleOrNull { table[it].quantity?.value == witness } ?: return null

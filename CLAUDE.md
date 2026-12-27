@@ -77,6 +77,9 @@ against the pixels, never a model card (issue #55; the round that moved to PP-OC
 Use an independently reviewed copy of the expected file for accuracy checks. `GlyphTopologyEval`
 also challenges `DigitEvidence` with artificial zero/eight substitutions on cells that match
 known values. Review each disagreement in the source image. Keep feature reports private.
+For disputed quoted rows, compare the verifier line in the smoke report with the OCR row
+and the other batches of the same material. Check scroll warnings separately because the
+golden JSON records visible rows, header totals and locations only.
 
 A change to **`GlyphTopology`** (the hole-counting 0/6/8/9 reader behind the repair veto,
 `GLYPH_VETOED`) is measured with `GlyphTopologyEval`: every OCR cell whose number is a golden value

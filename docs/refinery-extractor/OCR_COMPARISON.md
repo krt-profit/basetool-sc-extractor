@@ -50,10 +50,19 @@ They do not predict accuracy on refinery orders.
   Quality needs a matching quantity and positive yield. An inert quantity needs a
   unique alternative and a neighbouring row from the same capture. A correction
   lowers confidence and raises a review warning.
+- [QuotedRowRepair](../../src/main/kotlin/com/basetool/bpextractor/refinery/QuotedRowRepair.kt)
+  checks a single disputed digit in a quoted, enabled row. The verifier and OCR must
+  agree on quality, quantity and yield. A changed quantity also needs a unique OCR
+  candidate anchored by a neighbouring row. At least one other OCR-confirmed batch of
+  the same material must be at least as large as both readings. Every such batch must
+  predict the proposed yield within 1.5 units and miss the original by more than two.
+  A contradictory glyph blocks the correction. A shortfall against the header alone
+  cannot establish an error because the list can extend beyond the screenshot.
 - [ScrollCoverage](../../src/main/kotlin/com/basetool/bpextractor/refinery/ScrollCoverage.kt)
   compares the [visible intervals](https://github.com/tallyline-sc/tallyline/blob/696c4c88f8457e6ed5e8f480d69612e328a817ad/crates/recognition/src/scroll_coverage.rs#L128-L179)
   of the captures. Missing starts, ends and gaps between disjoint fragments
   trigger a warning when the uncovered interval exceeds one row plus tolerance.
+  Dim tracks need the expected vertical extent at the right edge of the panel.
   A weak or inconsistent track leaves coverage unknown. No rows are invented.
 - [MaterialNames](../../src/main/kotlin/com/basetool/bpextractor/refinery/MaterialNames.kt)
   accepts spacing and repetition repairs only for a unique known ore. The vocabulary

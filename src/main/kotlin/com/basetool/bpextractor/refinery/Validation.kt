@@ -23,10 +23,7 @@ enum class ExtractWarning {
      */
     REFINE_CORRECTED,
 
-    /**
-     * Cross-model verify: a disagreeing QTY cell was resolved via the TO REFINE checksum — the
-     * verify model's value made Σ QTY(ON) land on the header total where the primary's did not.
-     */
+    /** An independent check confirmed the verifier's quantity or yield. */
     VERIFY_CORRECTED,
 
     /**
@@ -283,7 +280,7 @@ object Validation {
     }
 
     /** Fold a material name for grouping: trim, uppercase, collapse spaces, normalise bracket style. */
-    private fun foldMaterial(name: String): String =
+    internal fun foldMaterial(name: String): String =
         name.trim().uppercase().replace(Regex("\\s+"), " ").replace('[', '(').replace(']', ')')
 
     private fun median(values: List<Double>): Double {
@@ -481,16 +478,20 @@ object Validation {
         stitch: StitchResult,
         crossCheck: CrossModelVerify.Outcome?,
         result: OcrCrossCheck.Result?,
-    ): ValidatedOrder = validate(
-        stitch,
-        crossCheck,
-        ocr = result?.readings.orEmpty(),
-        toRefineContested = result?.toRefineContested ?: false,
-        qtyOcrContested = result?.qtyContested.orEmpty(),
-        glyphVeto = result?.glyphVeto ?: OcrCrossCheck.GlyphVeto.NONE,
-        qtyOcrWitness = result?.qtyWitness.orEmpty(),
-        digitFixes = result?.digitFixes.orEmpty(),
-    )
+    ): ValidatedOrder {
+        if (result == null) return validate(stitch, crossCheck)
+        val checked = crossCheck?.let { QuotedRowRepair.confirm(it, result) }
+        return validate(
+            if (checked == null) stitch else stitch.copy(rows = checked.rows),
+            checked,
+            ocr = result.readings,
+            toRefineContested = result.toRefineContested,
+            qtyOcrContested = result.qtyContested,
+            glyphVeto = result.glyphVeto,
+            qtyOcrWitness = result.qtyWitness,
+            digitFixes = result.digitFixes,
+        )
+    }
 
     fun validate(
         stitch: StitchResult,

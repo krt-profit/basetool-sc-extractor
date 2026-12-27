@@ -281,7 +281,10 @@ Basetool.
 
 The reader retries a missed numeric cell when the surrounding columns and rows
 establish its position. It checks disputed zeroes and eights against the shape of
-the digits. Corrections appear in the review step with reduced confidence.
+the digits. With a second model enabled, it can also resolve a disputed
+quantity or yield when the second model, OCR and the yield rate of a larger
+batch of the same material agree. Corrections appear in the review step with
+reduced confidence.
 Check these rows against the screenshots before sending. The reader also fixes
 spacing and repeated letters when only one known ore name fits the visible text.
 
@@ -546,6 +549,7 @@ basetool-sc-extractor/
 │   │   ├── PanelReader.kt / PanelRead.kt  # VLM read + markdown reformat
 │   │   ├── Stitcher.kt / Validation.kt    # row stitching + confidence policy
 │   │   ├── CrossModelVerify.kt       #   second VLM as a decorrelated reader
+│   │   ├── QuotedRowRepair.kt        #   corroborate a disputed digit with OCR and material rates
 │   │   ├── TextDetector/DigitOcr/PanelOcr/OcrCrossCheck/OcrModels.kt
 │   │   │                             #   classical-OCR cross-reader (PP-OCRv6 small via ONNX Runtime)
 │   │   ├── CaptureTime.kt            #   capturedAt from the file name, else mtime

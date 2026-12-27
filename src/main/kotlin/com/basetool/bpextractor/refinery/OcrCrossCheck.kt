@@ -46,6 +46,8 @@ object OcrCrossCheck {
         /** Per [qtyContested] row, the one confusable edit of its VLM qty the OCR qty column shows. */
         val qtyWitness: Map<Int, Long> = emptyMap(),
         val digitFixes: Map<Int, DigitFix> = emptyMap(),
+        /** Complete OCR rows anchored independently of a disputed quantity. */
+        val alternatives: Map<Int, PanelOcr.RowReading> = emptyMap(),
     )
 
     fun read(
@@ -59,6 +61,7 @@ object OcrCrossCheck {
         val qtyContested = mutableSetOf<Int>()
         val qtyWitness = HashMap<Int, Long>()
         val fixes = mutableMapOf<Int, DigitFix>()
+        val alternatives = mutableMapOf<Int, PanelOcr.RowReading>()
         val allVlmQtys = rows.mapNotNull { PanelValues.toQuantity(it.qty) }
 
         rows.forEachIndexed { i, row ->
@@ -91,6 +94,9 @@ object OcrCrossCheck {
                 if (seen.isNotEmpty()) qtyContested += i
                 val witness = seen.singleOrNull() ?: return@forEachIndexed
                 qtyWitness[i] = witness
+                if (unique && row.quotedRead && row.refine == "ON") {
+                    alignment.alternative(i, witness)?.let { alternatives[i] = it }
+                }
                 if (unique && !row.contested && Validation.isInertRow(row.name) && row.refine == "OFF") {
                     val cell = alignment.inertCell(i, witness) ?: return@forEachIndexed
                     if (DigitEvidence.resolve(ocr.cellImage(panel, cell), qty, cell) == witness) {
@@ -113,6 +119,6 @@ object OcrCrossCheck {
             GlyphTopology.arbitrate(ocr.cellImage(panel, cell), from.toString(), to.toString()) == from.toString()
         }
 
-        return Result(readings, qtyContested, toRefineContested, glyphVeto, qtyWitness, fixes)
+        return Result(readings, qtyContested, toRefineContested, glyphVeto, qtyWitness, fixes, alternatives)
     }
 }

@@ -5,8 +5,14 @@ import kotlin.math.abs
 
 /** Checks material-list coverage using a bright scrollbar thumb on a continuous, dimmer track. */
 internal object ScrollCoverage {
-    private const val TRACK_FLOOR = 64
-    private const val THUMB_FLOOR = 180
+    private const val DIM_TRACK_LEFT = 0.9
+    private val DIM_TRACK_TOP = 0.38..0.48
+    private val DIM_TRACK_BOTTOM = 0.68..0.82
+    private enum class Contrast(val track: Int, val thumb: Int) {
+        BRIGHT(64, 180),
+        DIM(34, 64),
+    }
+
     private const val TRACK_PROBE_HEIGHT = 0.55
     private const val MIN_TRACK_HEIGHT = 0.18
     private const val MAX_TRACK_HEIGHT = 0.38
@@ -51,7 +57,9 @@ internal object ScrollCoverage {
         var count = 0
         var previousX = -1
         for (x in panel.width / 2 until panel.width) {
-            val candidate = column(panel, x) ?: continue
+            val candidate = column(panel, x, Contrast.BRIGHT)
+                ?: if (x >= panel.width * DIM_TRACK_LEFT) column(panel, x, Contrast.DIM) else null
+            if (candidate == null) continue
             if (result != null && (x != previousX + 1 || !result.agreesWith(candidate))) return null
             if (result == null) result = candidate
             previousX = x
@@ -61,22 +69,25 @@ internal object ScrollCoverage {
     }
 
     /** The materials track straddles the middle of SETUP, below the method and above the costs. */
-    private fun column(panel: BufferedImage, x: Int): Window? {
+    private fun column(panel: BufferedImage, x: Int, contrast: Contrast): Window? {
         val height = panel.height
         val middle = (height * TRACK_PROBE_HEIGHT).toInt()
-        if (intensity(panel, x, middle) < TRACK_FLOOR) return null
+        if (intensity(panel, x, middle) < contrast.track) return null
         var top = middle
-        while (top > 0 && intensity(panel, x, top - 1) >= TRACK_FLOOR) top--
+        while (top > 0 && intensity(panel, x, top - 1) >= contrast.track) top--
         var bottom = middle + 1
-        while (bottom < height && intensity(panel, x, bottom) >= TRACK_FLOOR) bottom++
+        while (bottom < height && intensity(panel, x, bottom) >= contrast.track) bottom++
         val length = (bottom - top).toDouble()
         if (length / height !in MIN_TRACK_HEIGHT..MAX_TRACK_HEIGHT) return null
+        if (contrast == Contrast.DIM &&
+            (top.toDouble() / height !in DIM_TRACK_TOP || bottom.toDouble() / height !in DIM_TRACK_BOTTOM)
+        ) return null
         var start = top
-        while (start < bottom && intensity(panel, x, start) < THUMB_FLOOR) start++
+        while (start < bottom && intensity(panel, x, start) < contrast.thumb) start++
         if (start == bottom) return null
         var end = start + 1
-        while (end < bottom && intensity(panel, x, end) >= THUMB_FLOOR) end++
-        if ((end until bottom).any { intensity(panel, x, it) >= THUMB_FLOOR }) return null
+        while (end < bottom && intensity(panel, x, end) >= contrast.thumb) end++
+        if ((end until bottom).any { intensity(panel, x, it) >= contrast.thumb }) return null
         val window = Window((start - top) / length, (end - top) / length)
         return window.takeIf { it.size in THUMB_FRACTION }
     }
