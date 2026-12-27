@@ -545,7 +545,8 @@ basetool-sc-extractor/
 │   │   ├── OllamaClient.kt           #   Ollama HTTP API (tags/ps/chat/pull)
 │   │   └── model/RefineryExtract.kt  #   frozen JSON contract (v1)
 │   ├── ui/Theme.kt                   # KRT theme (colours, fonts, type, shapes)
-│   ├── ui/KrtComponents.kt           # HUD box, CTA/ghost buttons, checkbox …
+│   ├── ui/Surfaces.kt                # HUD boxes, section titles, notices
+│   ├── ui/KrtComponents.kt           # CTA/ghost buttons, checkbox …
 │   ├── ui/Navigation.kt              # CommandStrip (tabs + inline stepper), DE/EN toggle
 │   ├── ui/StepScaffold.kt            # step frame: head · scroll body · footer CTA
 │   ├── ui/StartScreen.kt             # launcher (workflow cards)
@@ -578,27 +579,16 @@ basetool-sc-extractor/
 
 ## Design
 
-The GUI follows the **"Das Kartell" / KRT design system**
-([`krt-profit/design-system`](https://github.com/krt-profit/design-system)): a dark sci-fi
-"HUD" in house orange `#E77E23` on the gray surfaces of das-kartell.org (canvas `#0F0F0F`,
-panels `#282C30`, bars `#1A1D21`), **Lato-only typography** (headlines: Lato **Bold**
-UPPERCASE with 0.05em tracking, body: Lato Light), a 4 px radius on controls and panels,
-diagonal HUD corner brackets and an orange bloom instead of soft shadows. Every control has a
-fill and a visible border, muted text uses its own readable tint, and a selection is shown by
-tint, frame and underline — the filled orange is reserved for the one primary action. It is
-implemented as a Compose Material 3 theme (`ui/Theme.kt`, `ui/KrtComponents.kt`) with a strict
-action hierarchy: exactly **one** filled orange CTA per context ("Extract blueprints"),
-secondary actions as ghost buttons, labels in neutral grey.
+The GUI follows [DAS KARTELL Design 3.0](https://github.com/krt-profit/design-system).
+The Compose Material 3 theme pairs a dark canvas with lighter panels and tiles. Lato Bold
+headings use sentence case. Uppercase section titles have a short orange mark below them.
+The primary action has an orange fill. Secondary buttons brighten on hover, and a frame
+and underline distinguish the selected segment. Status notices have a coloured stripe.
 
 The **Extractor mark** from the Basetool logo family serves as the app icon (`app.ico` for
-installer and exe, `composeResources/drawable/basetool_extractor_icon.png` for the window) and,
-on a transparent ground, in the title bar (`basetool_extractor_logo.svg`). It shares circle and
-star with the Basetool mark of the web interface, but inverts the wedge **downwards** into a
-catching bracket — the same DNA, the mirrored statement: data is extracted from the 'verse. The
-mark and **Lato** come from the design system's `assets/` and `fonts/`. A separate display
-typeface is deliberately omitted: the design system is **Lato-only** — the **commercial**
-Ethnocentric the brand would call for is not bundled, and headlines carry their character
-through Lato Bold + UPPERCASE + tracking rather than through a typeface of their own.
+installer and exe, `composeResources/drawable/basetool_extractor_icon.png` for the window)
+and appears on the title bar (`basetool_extractor_logo.svg`). The downward wedge represents
+data extraction. The logo and the Lato fonts come from the design system.
 
 The window is **undecorated** (no white OS frame): a custom title bar (`ui/WindowChrome.kt`)
 carries the Extractor mark, the title, the DE/EN switch and its own minimise/maximise/close

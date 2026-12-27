@@ -35,6 +35,7 @@ import com.basetool.bpextractor.ui.KrtProgressBar
 import com.basetool.bpextractor.ui.StatusDot
 import com.basetool.bpextractor.ui.StepScaffold
 import com.basetool.bpextractor.ui.WARN
+import com.basetool.bpextractor.ui.BoxTitle
 import com.basetool.bpextractor.ui.hudBox
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.warned
@@ -115,11 +116,7 @@ fun ExtractStep(state: RefineryUiState, appScope: CoroutineScope) {
                 }
             }
             Column(modifier = Modifier.weight(1f).fillMaxHeight().hudBox(bracket = Krt.Orange).padding(12.dp)) {
-                Text(
-                    strings.rfConsoleTitle.uppercase(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Krt.Orange,
-                )
+                BoxTitle(strings.rfConsoleTitle)
                 Spacer(Modifier.padding(top = 6.dp))
                 val listState = rememberLazyListState()
                 LaunchedEffect(state.console.size) {
@@ -136,7 +133,7 @@ fun ExtractStep(state: RefineryUiState, appScope: CoroutineScope) {
         val unquotedCount = state.outcomes.values.count { it.quoted == false }
         if (unquotedCount > 0) {
             Spacer(Modifier.height(12.dp))
-            AlertBox(Krt.Warning) {
+            AlertBox(Krt.WarningText) {
                 Text(strings.rfUnquotedWarning, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                 if (!state.running && unquotedCount == state.outcomes.size && state.outcomes.isNotEmpty()) {
                     Spacer(Modifier.padding(top = 4.dp))
@@ -148,7 +145,7 @@ fun ExtractStep(state: RefineryUiState, appScope: CoroutineScope) {
         val error = state.extractError
         if (error != null && error != RefineryUiState.CANCELLED_MARKER) {
             Spacer(Modifier.height(12.dp))
-            AlertBox(Krt.Danger) {
+            AlertBox(Krt.DangerText) {
                 Text(strings.rfExtractionFailed(error), style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
             }
         }
@@ -185,7 +182,7 @@ private fun ImageStageRow(state: RefineryUiState, index: Int, image: RefineryIma
             StatusDot(dot)
             Text(image.file.name, style = MaterialTheme.typography.bodySmall, color = Krt.Gray1, maxLines = 1)
             if (outcome?.quoted == false) {
-                Text(warned(WARN), style = MaterialTheme.typography.bodySmall, color = Krt.Warning)
+                Text(warned(WARN), style = MaterialTheme.typography.bodySmall, color = Krt.WarningText)
             }
         }
         Row(

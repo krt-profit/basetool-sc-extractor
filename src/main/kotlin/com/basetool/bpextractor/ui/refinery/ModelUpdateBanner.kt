@@ -17,7 +17,7 @@ import com.basetool.bpextractor.ui.ButtonTone
 import com.basetool.bpextractor.ui.GhostButton
 import com.basetool.bpextractor.ui.Krt
 import com.basetool.bpextractor.ui.StatusDot
-import com.basetool.bpextractor.ui.hudBox
+import com.basetool.bpextractor.ui.notice
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import kotlinx.coroutines.CoroutineScope
 
@@ -40,14 +40,14 @@ fun ModelUpdateBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .hudBox(hairline = Krt.Info, bracket = Krt.Info)
+            .notice(Krt.InfoText)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         StatusDot(Krt.Info)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(strings.mupTitle.uppercase(), style = MaterialTheme.typography.labelMedium, color = Krt.InfoText)
+            Text(strings.mupTitle, style = MaterialTheme.typography.labelLarge, color = Krt.InfoText)
             updates.forEach { update -> UpdateRow(state, appScope, update, task, busy) }
         }
         GhostButton(strings.updLater, onClick = onDismiss)

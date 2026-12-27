@@ -114,7 +114,7 @@ private fun OllamaCard(state: RefineryUiState, appScope: CoroutineScope, modifie
                 }
             }
             is OllamaStatus.ModelMissing -> {
-                AlertBox(Krt.Warning) {
+                AlertBox(Krt.WarningText) {
                     Text(
                         strings.rfOllamaModelMissing(status.model),
                         style = MaterialTheme.typography.bodyMedium,
@@ -124,20 +124,20 @@ private fun OllamaCard(state: RefineryUiState, appScope: CoroutineScope, modifie
                     Text(
                         "ollama pull ${status.model}",
                         style = KrtDataStyle,
-                        color = Krt.White,
+                        color = Krt.Strong,
                     )
                 }
                 GhostButton(strings.rfPullCta, onClick = { state.pullModel(appScope) }, tone = ButtonTone.OUTLINE)
             }
             is OllamaStatus.Pulling -> PullProgress(status.completed, status.total, status.status)
             is OllamaStatus.PullFailed -> {
-                AlertBox(Krt.Danger) {
+                AlertBox(Krt.DangerText) {
                     Text(strings.rfPullFailed(status.message), style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                 }
                 GhostButton(strings.rfRetry, onClick = { state.recheckOllama(appScope) })
             }
             is OllamaStatus.Unreachable -> {
-                AlertBox(Krt.Danger) {
+                AlertBox(Krt.DangerText) {
                     Text(strings.rfOllamaUnreachable, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                     Spacer(Modifier.height(4.dp))
                     Text(strings.rfInstallHint1, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
@@ -171,7 +171,7 @@ private fun ModelHousekeeping(state: RefineryUiState, appScope: CoroutineScope) 
         if (task is ModelTask.Pulling && task.model == offer) {
             PullProgress(task.completed, task.total, task.status, model = offer)
         } else {
-            AlertBox(Krt.Info) {
+            AlertBox(Krt.InfoText) {
                 Text(
                     strings.rfVerifyOffer(offer, modelSize(Preflight.MODEL_VERIFY_DOWNLOAD_BYTES)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -195,7 +195,7 @@ private fun ModelHousekeeping(state: RefineryUiState, appScope: CoroutineScope) 
         if (task is ModelTask.Pulling && task.model == update.model) {
             PullProgress(task.completed, task.total, task.status, model = update.model)
         } else {
-            AlertBox(Krt.Info) {
+            AlertBox(Krt.InfoText) {
                 Text(
                     strings.rfModelUpdate(update.model, update.sizeBytes?.let(::modelSize) ?: "?"),
                     style = MaterialTheme.typography.bodyMedium,
@@ -316,7 +316,7 @@ private fun HardwareCard(state: RefineryUiState, appScope: CoroutineScope, modif
                 }
             }
             HardwareTier.MINIMUM, HardwareTier.CPU -> {
-                AlertBox(Krt.Warning) {
+                AlertBox(Krt.WarningText) {
                     Text(
                         if (decision.tier == HardwareTier.MINIMUM) strings.rfTierMinimumInfo else strings.rfTierBelowMinimum,
                         style = MaterialTheme.typography.bodyMedium,
@@ -358,7 +358,7 @@ private fun ScBanner(state: RefineryUiState) {
     val strings = LocalStrings.current
     val hardware = state.hardware ?: return
     if (hardware.scRunning) {
-        AlertBox(Krt.Warning) {
+        AlertBox(Krt.WarningText) {
             Text(strings.rfScRunningWarning, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
             Spacer(Modifier.height(8.dp))
             KrtCheckbox(

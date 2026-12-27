@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -47,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -454,15 +453,8 @@ fun FilePickerDialog(
                 .widthIn(max = 880.dp)
                 .heightIn(max = 620.dp)
                 .fillMaxSize()
-                .bloom(Krt.Orange, 20.dp, 0.2f)
-                .background(Krt.Panel, KrtShape)
-                .border(1.dp, Krt.Hairline, KrtShape)
-                .clip(KrtShape)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Krt.Orange, size = Size(size.width, 3.dp.toPx()))
-                    drawHudBrackets(Krt.Orange, 13.dp)
-                }
+                .bloom(Krt.Orange, 20.dp, 0.2f, BoxRadius)
+                .hudBox()
                 .clickable(interactionSource = swallow, indication = null, onClick = {}),
         ) {
             Row(
@@ -473,9 +465,9 @@ fun FilePickerDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    title.uppercase(),
+                    title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Krt.White,
+                    color = Krt.Gray1,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -621,12 +613,13 @@ fun FilePickerDialog(
                                     CenteredNote(if (query.isBlank()) strings.pickerEmpty else strings.pickerNoMatch)
                                 } else {
                                     LazyColumn(Modifier.fillMaxSize()) {
-                                        items(view, key = { it.file.path }) { entry ->
+                                        itemsIndexed(view, key = { _, entry -> entry.file.path }) { index, entry ->
                                             val dimmed = mode == PickerMode.FOLDER && !entry.isDirectory
                                             PickerRow(
                                                 entry = entry,
                                                 strings = strings,
                                                 selected = selected?.path == entry.file.path,
+                                                striped = index % 2 == 1,
                                                 dimmed = dimmed,
                                                 onSelect = {
                                                     if (!dimmed) {
@@ -680,28 +673,28 @@ fun FilePickerDialog(
                 if (mode == PickerMode.SAVE_FILE) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            strings.pickerFileName.uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Krt.Gray1,
+                            strings.pickerFileName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Krt.TextMuted,
                         )
                         val borderColor = when {
-                            !nameValid -> Krt.Danger
-                            fileExists -> Krt.Warning
+                            !nameValid -> Krt.DangerText
+                            fileExists -> Krt.WarningText
                             else -> Krt.ControlBorder
                         }
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(40.dp)
-                                .background(Krt.Control, KrtShape)
-                                .border(1.dp, borderColor, KrtShape)
+                                .background(Krt.Bar, ControlShape)
+                                .border(1.dp, borderColor, ControlShape)
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BasicTextField(
                                 state = fileNameState,
                                 lineLimits = TextFieldLineLimits.SingleLine,
-                                textStyle = KrtDataStyle.copy(color = Krt.White),
+                                textStyle = KrtDataStyle.copy(color = Krt.Strong),
                                 cursorBrush = SolidColor(Krt.Orange),
                                 modifier = Modifier.weight(1f),
                             )
@@ -710,7 +703,7 @@ fun FilePickerDialog(
                     }
                     if (fileExists && nameValid) {
                         Spacer(Modifier.height(6.dp))
-                        Text(warned(WARN + " " + strings.pickerOverwrite), style = MaterialTheme.typography.bodySmall, color = Krt.Warning)
+                        Text(warned(WARN + " " + strings.pickerOverwrite), style = MaterialTheme.typography.bodySmall, color = Krt.WarningText)
                     }
                     if (!nameValid) {
                         Spacer(Modifier.height(6.dp))
@@ -726,7 +719,7 @@ fun FilePickerDialog(
                         Text(
                             targetPath ?: strings.pickerComputer,
                             style = KrtDataStyle,
-                            color = Krt.White,
+                            color = Krt.Strong,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -773,8 +766,8 @@ private fun PickerSquareButton(
             .size(32.dp)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .focusRing(focused)
-            .background(if (active) Krt.Orange.copy(alpha = 0.07f) else Krt.Control, KrtShape)
-            .border(1.dp, if (active) Krt.Orange else Krt.ControlBorder, KrtShape)
+            .background(if (active) Krt.ControlHover else Krt.Control, ControlShape)
+            .border(1.dp, Krt.ControlBorder, ControlShape)
             .hoverable(interaction, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
@@ -783,10 +776,7 @@ private fun PickerSquareButton(
         Text(
             glyph,
             style = MaterialTheme.typography.labelLarge,
-            color = when {
-                active -> Krt.OrangeHover
-                else -> Krt.Gray1
-            },
+            color = if (active) Krt.White else Krt.Gray1,
         )
     }
 }
@@ -810,9 +800,9 @@ private fun Breadcrumb(
     Row(
         modifier = modifier
             .height(32.dp)
-            .clip(KrtShape)
-            .background(Krt.Control)
-            .border(1.dp, if (hovered) Krt.Orange else Krt.ControlBorder, KrtShape)
+            .clip(ControlShape)
+            .background(Krt.Bar)
+            .border(1.dp, if (hovered) Krt.Orange else Krt.ControlBorder, ControlShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onEdit)
             .horizontalScroll(rememberScrollState())
@@ -846,8 +836,8 @@ private fun PathEditField(
     Row(
         modifier = modifier
             .height(32.dp)
-            .background(Krt.Control, KrtShape)
-            .border(1.dp, if (error) Krt.Danger else Krt.Orange, KrtShape)
+            .background(Krt.Bar, ControlShape)
+            .border(1.dp, if (error) Krt.DangerText else Krt.Orange, ControlShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -858,7 +848,7 @@ private fun PathEditField(
             BasicTextField(
                 state = state,
                 lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = KrtDataStyle.copy(color = Krt.White),
+                textStyle = KrtDataStyle.copy(color = Krt.Strong),
                 cursorBrush = SolidColor(Krt.Orange),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -919,8 +909,8 @@ private fun FilterField(
             .width(180.dp)
             .height(32.dp)
             .onFocusChanged { filterFocused = it.hasFocus }
-            .background(Krt.Control, KrtShape)
-            .border(1.dp, if (filterFocused) Krt.Orange else Krt.ControlBorder, KrtShape)
+            .background(Krt.Bar, ControlShape)
+            .border(1.dp, if (filterFocused) Krt.Orange else Krt.ControlBorder, ControlShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -931,7 +921,7 @@ private fun FilterField(
             BasicTextField(
                 state = state,
                 lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.White),
+                textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.Strong),
                 cursorBrush = SolidColor(Krt.Orange),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1044,6 +1034,7 @@ private fun PickerRow(
     entry: PickerEntry,
     strings: Strings,
     selected: Boolean,
+    striped: Boolean,
     dimmed: Boolean,
     onSelect: () -> Unit,
     onActivate: () -> Unit,
@@ -1057,7 +1048,8 @@ private fun PickerRow(
             .background(
                 when {
                     selected -> Krt.ControlSelected
-                    hovered && !dimmed -> Krt.Control
+                    hovered && !dimmed -> Krt.TileHover
+                    striped -> Krt.TableStripe
                     else -> Color.Transparent
                 },
             )
@@ -1194,12 +1186,12 @@ private fun NewFolderRow(onCreate: (String) -> Unit, onCancel: () -> Unit, error
         BasicTextField(
             state = name,
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.White),
+            textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.Strong),
             cursorBrush = SolidColor(Krt.Orange),
             modifier = Modifier
                 .weight(1f)
-                .background(Krt.Control, KrtShape)
-                .border(1.dp, Krt.Orange, KrtShape)
+                .background(Krt.Bar, ControlShape)
+                .border(1.dp, Krt.Orange, ControlShape)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
                 .focusRequester(focus)
                 .onPreviewKeyEvent { e ->

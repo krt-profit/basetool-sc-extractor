@@ -510,23 +510,17 @@ rule as the main repository's ADR-0214 (`basetool/docs/adr/0214-code-carries-no-
 
 ## UI / design
 
-- Follows the **KRT design system**, `krt-profit/design-system` (`README.md` and `tokens.css`
-  there are binding; a local copy is the `das-kartell-design` Claude skill, gitignored under
-  `.claude/`). The tokens are mirrored by name in `ui/Theme.kt` (`Krt.*`): house orange
-  `#E77E23`, the gray surface ladder canvas `#0F0F0F` → panel `#282C30` → bar `#1A1D21`,
-  **Lato-only typography** (headlines Lato Bold UPPERCASE with 0.05em tracking, body Lato
-  Light), the **4 dp radius** (`KrtShape`) on controls and surfaces, diagonal HUD corner
-  brackets, and the orange edge bloom (`Modifier.bloom`) instead of soft shadows. The
-  honeycomb background is gone from the system and from here — the canvas is flat.
-- **Control and text rules from the system:** every non-CTA control has the control fill and
-  the Grau-2 border (`Krt.Control` / `Krt.ControlBorder`, ≥ 3:1); `Krt.Hairline` is decoration
-  only, never a control border. Muted text is `Krt.TextMuted`, never the border gray; status
-  text uses the text tints (`DangerText`, `SuccessText`, `InfoText`). A selection (segment,
-  tier, sidebar entry) is tint + orange frame + underline, never a filled orange block. Every
-  second table row takes `Krt.TableStripe` (`--table-stripe-bg`), and a tile set into a panel
-  takes the bar fill (or the canvas inset), never the panel fill it sits on. Draw
-  ticks with `CheckMark` and pass any text with `⚠` through `warned(…)`, which sets it in Segoe UI Symbol —
-  the plain `✔`/`⚠` glyphs render as coloured emoji on Windows, variation selector or not.
+- Follow **DAS KARTELL Design 3.0** in [`krt-profit/design-system`](https://github.com/krt-profit/design-system)
+  (`README.md` and `tokens.css`). Mirror the tokens in `ui/Theme.kt`. Use Lato Bold in sentence
+  case for headings and `BoxTitle` for uppercase section titles with an orange mark.
+- Use `hudBox` on the canvas, `Krt.Tile` inside a panel and `Krt.Bar` for inset inputs.
+  The radii are 10 dp for boxes, 8 dp for tiles, 6 dp for controls and 4 dp for inner
+  elements. `ui/Surfaces.kt` owns the frames and notice stripes.
+- Use `Krt.ControlBorder` for controls and `Krt.Hairline` for decorative frames.
+  Selected segments have tint, a frame and an underline. Tables use `Krt.TableStripe`
+  on alternate rows. Status chips and notice stripes use the status text colours.
+  Use `CheckMark` for ticks and pass text with `⚠` through `warned(…)` to select
+  Segoe UI Symbol and avoid coloured emoji on Windows.
 - **Visual check: `UiGalleryTest`.** With `UI_GALLERY_OUT=<folder outside the repo>` it renders
   every screen, sub-step, modal and state (DE, EN and the 640×520 floor, plus hover and focus
   walks) to PNGs from synthetic fixtures; `UI_GALLERY_ONLY=<name prefixes>` narrows it. Look

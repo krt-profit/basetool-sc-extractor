@@ -69,11 +69,12 @@ import com.basetool.bpextractor.ui.IconGhostButton
 import com.basetool.bpextractor.ui.Krt
 import com.basetool.bpextractor.ui.KrtDataStyle
 import com.basetool.bpextractor.ui.KrtModal
-import com.basetool.bpextractor.ui.KrtShape
+import com.basetool.bpextractor.ui.ControlShape
 import com.basetool.bpextractor.ui.KrtSwitch
 import com.basetool.bpextractor.ui.StatusDot
 import com.basetool.bpextractor.ui.StepScaffold
 import com.basetool.bpextractor.ui.WARN
+import com.basetool.bpextractor.ui.cancelFocus
 import com.basetool.bpextractor.ui.focusRing
 import com.basetool.bpextractor.ui.hudBox
 import com.basetool.bpextractor.ui.i18n.LocalStrings
@@ -129,7 +130,7 @@ fun ReviewStep(state: RefineryUiState) {
                     Text(strings.rfNoFlags, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                 }
             } else {
-                AlertBox(if (open == 0) Krt.Success else Krt.Warning) {
+                AlertBox(if (open == 0) Krt.SuccessText else Krt.WarningText) {
                     Text(
                         if (open == 0) strings.rfAllWarningsResolved else strings.rfFlaggedWarnings(open),
                         style = MaterialTheme.typography.bodyMedium,
@@ -334,7 +335,7 @@ private fun HeaderCard(
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (ok) CheckMark(Krt.SuccessText) else Text(warned(WARN), style = MaterialTheme.typography.bodyMedium, color = Krt.Warning)
+                    if (ok) CheckMark(Krt.SuccessText) else Text(warned(WARN), style = MaterialTheme.typography.bodyMedium, color = Krt.WarningText)
                     Text(
                         value ?: strings.rfMissingValue,
                         style = MaterialTheme.typography.bodyMedium,
@@ -389,11 +390,20 @@ private fun GoodsRow(
     val strings = LocalStrings.current
     val colors = confidenceColors(good.confidence)
     val flagged = good.confidence < 0.90
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .background(if (striped) Krt.TableStripe else Color.Transparent)
+            .hoverable(interaction)
+            .background(
+                when {
+                    hovered -> Krt.TileHover
+                    striped -> Krt.TableStripe
+                    else -> Color.Transparent
+                },
+            )
             .drawBehind { drawLine(Krt.Hairline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -406,11 +416,11 @@ private fun GoodsRow(
                 .padding(start = 9.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DataCell(good.rawMaterialName, 2.4f, Krt.Gray1)
-            DataCell(good.quality?.toString() ?: "—", 1f, Krt.Gray1)
-            DataCell(good.inputQuantity?.toString() ?: "—", 1f, Krt.Gray1)
+            DataCell(good.rawMaterialName, 2.4f, Krt.Strong)
+            DataCell(good.quality?.toString() ?: "—", 1f, Krt.Strong)
+            DataCell(good.inputQuantity?.toString() ?: "—", 1f, Krt.Strong)
             DataCell(good.outputQuantity?.let { "+$it" } ?: "—", 1f, if (good.outputQuantity != null) Krt.SuccessText else Krt.TextMuted)
-            DataCell(if (good.refine) "ON" else "OFF", 0.8f, if (good.refine) Krt.Gray1 else Krt.TextMuted)
+            DataCell(if (good.refine) "ON" else "OFF", 0.8f, if (good.refine) Krt.Strong else Krt.TextMuted)
             Row(modifier = Modifier.weight(1.2f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusDot(colors.dot)
                 Text(
@@ -535,7 +545,7 @@ private fun RowScope.EditCell(
     }
 }
 
-/** The shared single-line edit primitive: control fill and border, orange when focused, danger when invalid. */
+/** Edits a single value with focus and validation feedback. */
 @Composable
 private fun InlineEditField(
     state: TextFieldState,
@@ -548,19 +558,19 @@ private fun InlineEditField(
     BasicTextField(
         state = state,
         lineLimits = TextFieldLineLimits.SingleLine,
-        textStyle = KrtDataStyle.copy(color = if (isError) Krt.DangerText else Krt.Gray1),
+        textStyle = KrtDataStyle.copy(color = if (isError) Krt.DangerText else Krt.Strong),
         cursorBrush = SolidColor(Krt.Orange),
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .background(Krt.Control, KrtShape)
+            .background(Krt.Bar, ControlShape)
             .border(
                 1.dp,
                 when {
-                    isError -> Krt.Danger
+                    isError -> Krt.DangerText
                     focused -> Krt.Orange
                     else -> Krt.ControlBorder
                 },
-                KrtShape,
+                ControlShape,
             )
             .padding(horizontal = 7.dp, vertical = 5.dp)
             .onPreviewKeyEvent { event ->
@@ -593,14 +603,14 @@ private fun ApplyButton(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val fg = Krt.White
+    val fg = Krt.Black
     Row(
         modifier = Modifier
             .semantics { contentDescription = description }
             .heightIn(min = 32.dp)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .focusRing(focused)
-            .background(if (hovered && enabled) Krt.SuccessHover else Krt.Success, KrtShape)
+            .background(if (hovered && enabled) Krt.SuccessHover else Krt.Success, ControlShape)
             .hoverable(interaction, enabled = enabled)
             .clickable(
                 enabled = enabled,
@@ -642,7 +652,7 @@ internal fun UnsavedChangesOverlay(onBack: () -> Unit, onDiscard: () -> Unit) {
         body = { Text(strings.rfUnsavedBody, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1) },
         footer = {
             GhostButton(strings.rfUnsavedDiscard, onClick = onDiscard, tone = ButtonTone.QUIET_DANGER)
-            CtaButton(strings.rfUnsavedBack, onClick = onBack)
+            CtaButton(strings.rfUnsavedBack, modifier = cancelFocus(), onClick = onBack)
         },
     )
 }

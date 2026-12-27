@@ -119,9 +119,9 @@ fun KrtTitleBarContent(
                 Image(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    title.uppercase(),
+                    title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Krt.Orange,
+                    color = Krt.Gray1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

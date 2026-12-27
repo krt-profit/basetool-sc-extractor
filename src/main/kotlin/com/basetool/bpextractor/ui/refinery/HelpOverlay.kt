@@ -38,7 +38,8 @@ import com.basetool.bpextractor.ui.FootNote
 import com.basetool.bpextractor.ui.Krt
 import com.basetool.bpextractor.ui.KrtDataStyle
 import com.basetool.bpextractor.ui.KrtModal
-import com.basetool.bpextractor.ui.KrtShape
+import com.basetool.bpextractor.ui.InnerShape
+import com.basetool.bpextractor.ui.TileShape
 import com.basetool.bpextractor.ui.StatusDot
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.openLink
@@ -73,7 +74,7 @@ fun HelpOverlay(onClose: () -> Unit) {
                 HelpSection("02", strings.helpSec2Title) {
                     Text(strings.helpSec2Body, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                     Spacer(Modifier.height(4.dp))
-                    Column(Modifier.fillMaxWidth().clip(KrtShape).background(Krt.Canvas).border(1.dp, Krt.Hairline, KrtShape)) {
+                    Column(Modifier.fillMaxWidth().clip(TileShape).background(Krt.Bar).border(1.dp, Krt.Hairline, TileShape)) {
                         strings.helpTierRows.forEachIndexed { index, row ->
                             val dot = when (index) {
                                 0 -> Krt.Success
@@ -105,7 +106,7 @@ fun HelpOverlay(onClose: () -> Unit) {
                                     Text(
                                         row[0],
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                        color = Krt.White,
+                                        color = Krt.Strong,
                                     )
                                 }
                                 Text(row[1], style = KrtDataStyle, color = Krt.Gray1, modifier = Modifier.weight(1f))
@@ -120,7 +121,7 @@ fun HelpOverlay(onClose: () -> Unit) {
                     HelpStep(1, strings.helpStep1Title, strings.helpStep1Body, INSTALL_CODE_LINES[0], url = OLLAMA_DOWNLOAD_URL)
                     HelpStep(2, strings.helpStep2Title, strings.helpStep2Body, INSTALL_CODE_LINES[1])
                     HelpStep(3, strings.helpStep3Title, strings.helpStep3Body, INSTALL_CODE_LINES[2])
-                    AlertBox(Krt.Info) {
+                    AlertBox(Krt.InfoText) {
                         Text(
                             strings.helpInfoTitle,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
@@ -139,7 +140,7 @@ fun HelpOverlay(onClose: () -> Unit) {
                                 Text(
                                     tip[0],
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = Krt.White,
+                                    color = Krt.Strong,
                                 )
                                 Text(tip[1], style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
                             }
@@ -169,7 +170,7 @@ private fun HelpSection(number: String, title: String, content: @Composable () -
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Text(number, style = MaterialTheme.typography.labelMedium, color = Krt.TextMuted)
-            Text(title.uppercase(), style = MaterialTheme.typography.labelLarge, color = Krt.White)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Krt.Gray1)
         }
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
@@ -181,7 +182,7 @@ private fun HelpSection(number: String, title: String, content: @Composable () -
 private fun HelpStep(number: Int, title: String, body: String, code: String, url: String? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
-            modifier = Modifier.size(24.dp).background(Krt.Canvas, KrtShape).border(1.dp, Krt.Orange, KrtShape),
+            modifier = Modifier.size(24.dp).background(Krt.Bar, InnerShape).border(1.dp, Krt.Orange, InnerShape),
             contentAlignment = Alignment.Center,
         ) {
             Text("$number", style = MaterialTheme.typography.labelMedium, color = Krt.Orange)
@@ -190,7 +191,7 @@ private fun HelpStep(number: Int, title: String, body: String, code: String, url
             Text(
                 title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                color = Krt.White,
+                color = Krt.Strong,
             )
             Text(body, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
             Spacer(Modifier.height(5.dp))
@@ -214,9 +215,9 @@ private fun CodeLine(code: String, url: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(KrtShape)
-            .background(Krt.Canvas)
-            .border(1.dp, Krt.Hairline, KrtShape)
+            .clip(TileShape)
+            .background(Krt.Tile)
+            .border(1.dp, Krt.Hairline, TileShape)
             .drawBehind { drawRect(Krt.Orange, size = Size(3.dp.toPx(), size.height)) }
             .then(
                 if (url != null && canBrowse) {
@@ -238,7 +239,11 @@ private fun CodeLine(code: String, url: String? = null) {
         Text(
             code,
             style = if (linked) KrtDataStyle.copy(textDecoration = TextDecoration.Underline) else KrtDataStyle,
-            color = if (linked && hovered) Krt.Orange else Krt.White,
+            color = when {
+                !linked -> Krt.Strong
+                hovered -> Krt.Orange
+                else -> Krt.Link
+            },
         )
     }
 }

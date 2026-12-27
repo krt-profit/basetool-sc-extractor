@@ -1,16 +1,17 @@
 package com.basetool.bpextractor.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,30 +36,26 @@ import com.basetool.bpextractor.BlueprintExtractor
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.refinery.KrtChip
 
-/**
- * The launcher on the Start tab: the greeting banner and one card per workflow. In a roomy window the
- * cards sit side by side and fill the height; in a small one they stack and the screen scrolls.
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** Shows the workflows side by side or stacked on narrow screens. */
 @Composable
 fun StartScreen(
     update: UpdateUiState,
     onUpdateInstall: () -> Unit,
     onUpdateDismiss: () -> Unit,
     onOpen: (MainTab) -> Unit,
+    account: AccountController = remember { AccountController() },
     modelUpdate: @Composable () -> Unit = {},
 ) {
     val strings = LocalStrings.current
-    val account = remember { AccountController() }
     val accountScope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { account.refresh() }
+    LaunchedEffect(account) { account.refresh() }
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Krt.Canvas)) {
-        val compact = maxHeight < 560.dp || maxWidth < 820.dp
+        val compact = maxWidth < 820.dp
         val scroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (compact) Modifier.verticalScroll(scroll) else Modifier)
+                .verticalScroll(scroll)
                 .padding(horizontal = 22.dp, vertical = 16.dp),
         ) {
             GreetingHeader(title = strings.startTitle, subtitle = strings.startSubtitle)
@@ -95,40 +92,39 @@ fun StartScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { cards(Modifier.fillMaxWidth(), false) }
             } else {
                 Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) { cards(Modifier.weight(1f).fillMaxHeight(), true) }
             }
 
             Spacer(Modifier.height(14.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                KrtChip(strings.unofficialChip)
-                KrtChip("v${BlueprintExtractor.TOOL_VERSION}")
-                Text(
-                    strings.startLocalNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Krt.TextMuted,
-                )
-                Spacer(Modifier.weight(1f))
+            val details: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KrtChip(strings.unofficialChip)
+                        KrtChip("v${BlueprintExtractor.TOOL_VERSION}")
+                    }
+                    Text(strings.startLocalNote, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
+                }
+            }
+            if (compact) {
+                details(Modifier)
+                Spacer(Modifier.height(10.dp))
                 AccountStatusRow(account)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    details(Modifier.weight(1f))
+                    AccountStatusRow(account)
+                }
             }
         }
-        if (compact) KrtVerticalScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        KrtVerticalScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         AccountDisconnectOverlay(account, accountScope)
     }
 }
 
-/**
- * One workflow card (`REDESIGN_IMPLEMENTATION.md` §4.1): head (title), description, the bullet block
- * between hairlines, and a foot row with the input chip and the open action; with [fill] the bullet
- * block takes the free height and the foot row is pinned to the bottom. The whole card is clickable;
- * hovering lifts it to the control fill and lights the hairline orange.
- */@Composable
+/** Keeps the workflow action at the foot of the card when space permits. */
+@Composable
 private fun WorkflowCard(
     title: String,
     description: String,
@@ -141,43 +137,42 @@ private fun WorkflowCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
     Column(
         modifier = modifier
+            .focusRing(focused, cornerRadius = BoxRadius)
             .hudBox(
-                fill = if (hovered) Krt.Control else Krt.Panel,
+                fill = if (hovered) Krt.TileHover else Krt.Panel,
                 hairline = if (hovered) Krt.Orange else Krt.Hairline,
             )
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onOpen)
             .padding(18.dp),
     ) {
-        Text(
-            title.uppercase(),
-            style = MaterialTheme.typography.headlineMedium,
-            color = Krt.White,
-        )
+        BoxTitle(title)
         Spacer(Modifier.height(8.dp))
-        Text(description, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
-
+        Text(
+            description,
+            style = MaterialTheme.typography.bodyLarge,
+            color = Krt.Gray1,
+            modifier = if (fill) Modifier.weight(1f) else Modifier,
+        )
+        Spacer(Modifier.height(16.dp))
         Column(
-            modifier = Modifier
-                .then(if (fill) Modifier.weight(1f) else Modifier)
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-            verticalArrangement = Arrangement.Center,
+            Modifier.fillMaxWidth()
+                .background(Krt.Tile, TileShape)
+                .border(1.dp, Krt.Hairline, TileShape)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Krt.Hairline))
-            Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                bullets.forEach { bullet ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(6.dp).background(Krt.Orange))
-                        Text(bullet, style = MaterialTheme.typography.bodySmall, color = Krt.Gray1)
-                    }
+            bullets.forEach { bullet ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(Modifier.size(6.dp).background(Krt.Orange))
+                    Text(bullet, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Krt.Hairline))
         }
-
+        Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             KrtChip(inputChip)
             Spacer(Modifier.weight(1f))

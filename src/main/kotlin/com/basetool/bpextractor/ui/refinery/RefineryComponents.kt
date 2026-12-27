@@ -35,17 +35,16 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.basetool.bpextractor.ui.Krt
-import com.basetool.bpextractor.ui.KrtShape
+import com.basetool.bpextractor.ui.BoxTitle
+import com.basetool.bpextractor.ui.ControlShape
+import com.basetool.bpextractor.ui.InnerShape
 import com.basetool.bpextractor.ui.RadioMark
 import com.basetool.bpextractor.ui.StatusDot
 import com.basetool.bpextractor.ui.focusRing
 import com.basetool.bpextractor.ui.hudBox
+import com.basetool.bpextractor.ui.notice
 
-/**
- * A §5.1 `PanelCard`: HUD box whose head (`.panel-header`) sits on the bar surface with an orange left
- * bar, a light uppercase title and a status dot (OK = green, warning = amber, missing/error = red,
- * checking = grey).
- */
+/** Groups related data under a title and status dot. */
 @Composable
 fun PanelCard(
     title: String,
@@ -54,25 +53,9 @@ fun PanelCard(
     content: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.hudBox()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .clip(KrtShape)
-                .background(Krt.Bar),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(Krt.Orange))
-            Text(
-                title.uppercase(),
-                style = MaterialTheme.typography.headlineSmall,
-                color = Krt.White,
-                modifier = Modifier.padding(start = 12.dp, top = 11.dp, bottom = 11.dp).weight(1f),
-            )
+        BoxTitle(title, Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
             StatusDot(dot)
-            Spacer(Modifier.width(14.dp))
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Krt.Hairline))
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             content()
         }
@@ -81,7 +64,7 @@ fun PanelCard(
 
 /** A key/value row (`.kv-list`): muted uppercase key, the value as bright data. */
 @Composable
-fun KeyValueRow(key: String, value: String, valueColor: Color = Krt.White) {
+fun KeyValueRow(key: String, value: String, valueColor: Color = Krt.Strong) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             key.uppercase(),
@@ -93,36 +76,30 @@ fun KeyValueRow(key: String, value: String, valueColor: Color = Krt.White) {
     }
 }
 
-/**
- * A status alert (`.alert`): a tint of [color] with a frame and a 4 dp left border in [color], text in
- * Grau 1 — used for the §5.1 install hints, the §5.3 un-quoted warning and §5.5 success.
- */
+/** Groups status details beside a leading stripe. */
 @Composable
 fun AlertBox(color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(KrtShape)
-            .background(color.copy(alpha = if (color == Krt.Warning) 0.15f else 0.20f))
-            .border(1.dp, color, KrtShape),
-    ) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(color))
-        Column(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 12.dp)) {
-            content()
-        }
+    Column(modifier.fillMaxWidth().notice(color).padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp)) {
+        content()
     }
 }
 
-/** The tone of a [KrtChip] (`.chip--*`): the frame and the text take the hue over a faint tint. */
-enum class ChipTone(val border: Color, val text: Color, val fill: Color) {
-    NEUTRAL(Krt.Hairline, Krt.Gray1, Krt.Bar),
-    PRIMARY(Krt.Orange, Krt.OrangeHover, Krt.Orange.copy(alpha = 0.10f)),
-    SUCCESS(Krt.Success, Krt.SuccessText, Krt.Success.copy(alpha = 0.12f)),
-    DANGER(Krt.Danger, Krt.DangerText, Krt.Danger.copy(alpha = 0.15f)),
-    WARNING(Krt.Warning, Krt.Warning, Krt.Warning.copy(alpha = 0.12f)),
-    INFO(Krt.Info, Krt.InfoText, Krt.Info.copy(alpha = 0.15f)),
-    MUTED(Krt.Hairline, Krt.TextMuted, Color.Transparent),
+// Round the 14% tint down to an 8-bit alpha to preserve 5:1 contrast on tiles.
+private const val CHIP_FILL_ALPHA = 35f / 255f
+
+/** Chip colors over the surrounding panel. */
+enum class ChipTone(
+    val text: Color,
+    val border: Color = text.copy(alpha = 0.38f),
+    val fill: Color = text.copy(alpha = CHIP_FILL_ALPHA),
+) {
+    NEUTRAL(Krt.Strong, Krt.Hairline, Krt.Bar),
+    PRIMARY(Krt.OrangeHover),
+    SUCCESS(Krt.SuccessText),
+    DANGER(Krt.DangerText),
+    WARNING(Krt.WarningText),
+    INFO(Krt.InfoText),
+    MUTED(Krt.TextMuted, Krt.Hairline, Color.Transparent),
 }
 
 /** A small inline data label (`.chip`): auto-selected model, resolution tags, crop tags, header badges. */
@@ -130,8 +107,8 @@ enum class ChipTone(val border: Color, val text: Color, val fill: Color) {
 fun KrtChip(text: String, tone: ChipTone = ChipTone.NEUTRAL) {
     Box(
         modifier = Modifier
-            .background(tone.fill, KrtShape)
-            .border(1.dp, tone.border, KrtShape)
+            .background(tone.fill, InnerShape)
+            .border(1.dp, tone.border, InnerShape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = tone.text)
@@ -148,15 +125,15 @@ fun TierBar(labels: List<String>, activeIndex: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .background(Krt.Control, KrtShape)
-            .border(1.dp, Krt.ControlBorder, KrtShape)
-            .clip(KrtShape),
+            .background(Krt.Control, ControlShape)
+            .border(1.dp, Krt.ControlBorder, ControlShape)
+            .clip(ControlShape),
     ) {
         labels.forEachIndexed { index, label ->
             if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Krt.ControlBorder))
             val active = index == activeIndex
             val (bg, fg) = when {
-                active -> Krt.ControlSelected to Krt.White
+                active -> Krt.ControlSelected to Krt.Strong
                 index < activeIndex -> Krt.Success.copy(alpha = 0.18f) to Krt.Gray1
                 else -> Color.Transparent to Krt.TextMuted
             }
@@ -213,6 +190,6 @@ data class ConfidenceColors(val dot: Color, val text: Color)
 /** Map a 0..1 confidence to the §5.4 thresholds: ≥0.90 success / 0.75–0.90 warning / <0.75 danger. */
 fun confidenceColors(confidence: Double): ConfidenceColors = when {
     confidence >= 0.90 -> ConfidenceColors(Krt.Success, Krt.SuccessText)
-    confidence >= 0.75 -> ConfidenceColors(Krt.Warning, Krt.Warning)
+    confidence >= 0.75 -> ConfidenceColors(Krt.Warning, Krt.WarningText)
     else -> ConfidenceColors(Krt.Danger, Krt.DangerText)
 }

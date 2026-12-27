@@ -30,6 +30,7 @@ import com.basetool.bpextractor.ui.SendKind
 import com.basetool.bpextractor.ui.SendOverlay
 import com.basetool.bpextractor.ui.StepScaffold
 import com.basetool.bpextractor.ui.WARN
+import com.basetool.bpextractor.ui.BoxTitle
 import com.basetool.bpextractor.ui.hudBox
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.i18n.StringsEn
@@ -103,7 +104,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
             },
         ) {
             if (missingQtyRows.isNotEmpty()) {
-                AlertBox(Krt.Danger) {
+                AlertBox(Krt.DangerText) {
                     Text(
                         strings.rfSendBlockedMissingQty(missingQtyRows.size),
                         style = MaterialTheme.typography.bodyMedium,
@@ -113,7 +114,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
                 Spacer(Modifier.height(14.dp))
             }
             if (ordersWithoutGoods.isNotEmpty()) {
-                AlertBox(Krt.Danger) {
+                AlertBox(Krt.DangerText) {
                     Text(
                         strings.rfSendBlockedNoGoods,
                         style = MaterialTheme.typography.bodyMedium,
@@ -123,7 +124,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
                 Spacer(Modifier.height(14.dp))
             }
             if (ordersWithoutImages.isNotEmpty()) {
-                AlertBox(Krt.Danger) {
+                AlertBox(Krt.DangerText) {
                     Text(
                         strings.rfSendBlockedNoSourceImages,
                         style = MaterialTheme.typography.bodyMedium,
@@ -137,7 +138,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
                 Spacer(Modifier.height(8.dp))
             }
             if (exportedFile != null) {
-                AlertBox(Krt.Success) {
+                AlertBox(Krt.SuccessText) {
                     Text(
                         strings.rfExportSuccess(exportedFile.absolutePath),
                         style = MaterialTheme.typography.bodyMedium,
@@ -152,11 +153,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
                     modifier = Modifier.weight(1.4f).fillMaxHeight().hudBox().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        strings.rfUploadCardTitle.uppercase(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Krt.Orange,
-                    )
+                    BoxTitle(strings.rfUploadCardTitle)
                     strings.rfUploadSteps.forEach { stepText ->
                         Text(stepText, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                     }
@@ -165,11 +162,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
                     modifier = Modifier.weight(1f).fillMaxHeight().hudBox(bracket = Krt.Hairline).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        strings.rfProvenanceTitle.uppercase(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Krt.Orange,
-                    )
+                    BoxTitle(strings.rfProvenanceTitle)
                     KeyValueRow(strings.rfProvTool, extract.tool)
                     KeyValueRow(strings.rfProvVersion, extract.toolVersion)
                     KeyValueRow(strings.rfProvModel, extract.model)

@@ -54,6 +54,7 @@ import com.basetool.bpextractor.resources.Res
 import com.basetool.bpextractor.resources.basetool_extractor_icon
 import com.basetool.bpextractor.resources.basetool_extractor_logo
 import com.basetool.bpextractor.resources.made_by_the_community_black
+import com.basetool.bpextractor.ui.BoxTitle
 import com.basetool.bpextractor.ui.Caption
 import com.basetool.bpextractor.ui.CommandStrip
 import com.basetool.bpextractor.ui.CommunityDisclaimerFooter
@@ -381,7 +382,7 @@ private fun BpConfigStep(state: AppState, appScope: CoroutineScope) {
                 if (showContext) Column(
                     modifier = Modifier.weight(1f).fillMaxHeight().hudBox(bracket = Krt.Hairline).padding(16.dp),
                 ) {
-                    Caption(strings.bpCtxTitle)
+                    BoxTitle(strings.bpCtxTitle)
                     Spacer(Modifier.height(12.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         strings.bpCtxItems.forEach { item ->
@@ -567,7 +568,7 @@ private fun BpSummaryStep(state: AppState) {
             }
         },
     ) {
-        AlertBox(Krt.Success) {
+        AlertBox(Krt.SuccessText) {
             Text(strings.bpSumSuccessTitle, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
             if (export != null) {
                 Spacer(Modifier.height(4.dp))
@@ -617,7 +618,7 @@ private fun BpSummaryStep(state: AppState) {
                         Text(
                             strings.bpSumZeroLabelMissing(lang),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Krt.Warning,
+                            color = Krt.WarningText,
                         )
                     }
                 }
@@ -641,8 +642,7 @@ private fun BpSummaryStep(state: AppState) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(modifier = Modifier.width(290.dp).fillMaxHeight().hudBox(bracket = Krt.Hairline).padding(14.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Caption(strings.bpSummaryByCategory.removeSuffix(":"), modifier = Modifier.weight(1f))
+                    BoxTitle(strings.bpSummaryByCategory.removeSuffix(":")) {
                         CountBadge(export.blueprintCount)
                     }
                     val categories = remember(export) {
@@ -663,7 +663,7 @@ private fun BpSummaryStep(state: AppState) {
                                         color = Krt.Gray1,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Text("$count", style = KrtDataStyle, color = Krt.White)
+                                    Text("$count", style = KrtDataStyle, color = Krt.Strong)
                                 }
                                 Spacer(Modifier.height(3.dp))
                                 Box(Modifier.fillMaxWidth().height(6.dp).background(Krt.Bar)) {
@@ -712,7 +712,7 @@ private fun BpSummaryStep(state: AppState) {
                                 Text(
                                     bp.productName,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Krt.White,
+                                    color = Krt.Strong,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
@@ -761,7 +761,7 @@ private fun AccountSelector(state: AppState) {
             Text(
                 account.handle ?: strings.bpAccountUnknown,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (selected) Krt.White else Krt.TextMuted,
+                color = if (selected) Krt.Strong else Krt.TextMuted,
                 modifier = Modifier.weight(1f),
             )
             Text(

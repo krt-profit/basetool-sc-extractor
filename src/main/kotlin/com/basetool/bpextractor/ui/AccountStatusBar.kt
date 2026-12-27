@@ -63,7 +63,7 @@ fun AccountDisconnectOverlay(account: AccountController, scope: CoroutineScope) 
             Text(strings.account.disconnectBody, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
         },
         footer = {
-            GhostButton(strings.cancel, onClick = { account.cancelDisconnect() })
+            GhostButton(strings.cancel, modifier = cancelFocus(), onClick = { account.cancelDisconnect() })
             DangerButton(strings.account.disconnectConfirm, onClick = { account.confirmDisconnect(scope) })
         },
     )
