@@ -267,18 +267,19 @@ object Validation {
      * other rows, a likely digit misread. Needs ≥ 2 rows of the material with positive QTY and YIELD.
      */
     fun yieldRatioOutliers(goods: List<RefineryExtractGood>): Set<Int> {
-        val groups = goods
-            .filter { it.refine && (it.inputQuantity ?: 0L) > 0L && (it.outputQuantity ?: 0L) > 0L }
-            .groupBy { foldMaterial(it.rawMaterialName) }
+        val groups = goods.mapNotNull { good ->
+            good.rate()?.let { foldMaterial(good.rawMaterialName) to (good.rowIndex to it) }
+        }.groupBy({ it.first }, { it.second })
         val outliers = mutableSetOf<Int>()
         for (group in groups.values) {
             if (group.size < 2) continue
-            val ratios = group.associate { it.rowIndex to it.outputQuantity!!.toDouble() / it.inputQuantity!! }
-            for (g in group) {
-                val consensus = median(ratios.filterKeys { it != g.rowIndex }.values.toList())
-                val ratio = ratios.getValue(g.rowIndex)
+            val ratios = group.toMap()
+            for ((index, ratio) in ratios) {
+                val peers = ratios.filterKeys { it != index }.values.toList()
+                if (peers.isEmpty()) continue
+                val consensus = median(peers)
                 if (consensus > 0.0 && kotlin.math.abs(ratio - consensus) / consensus > YIELD_RATIO_TOLERANCE) {
-                    outliers += g.rowIndex
+                    outliers += index
                 }
             }
         }
@@ -288,6 +289,19 @@ object Validation {
     /** Fold a material name for grouping: trim, uppercase, collapse spaces, normalise bracket style. */
     internal fun foldMaterial(name: String): String =
         name.trim().uppercase().replace(Regex("\\s+"), " ").replace('[', '(').replace(']', ')')
+
+    private fun RefineryExtractGood.rate(): Double? {
+        val qty = inputQuantity ?: return null
+        val amount = outputQuantity ?: return null
+        return if (refine && qty > 0 && amount > 0) amount.toDouble() / qty else null
+    }
+
+    private fun siblingRates(goods: List<RefineryExtractGood>, row: RefineryExtractGood): List<Double> {
+        val material = foldMaterial(row.rawMaterialName)
+        return goods.mapNotNull {
+            if (it.rowIndex != row.rowIndex && foldMaterial(it.rawMaterialName) == material) it.rate() else null
+        }
+    }
 
     private fun median(values: List<Double>): Double {
         if (values.isEmpty()) return 0.0
@@ -306,19 +320,15 @@ object Validation {
     fun checksumRepair(goods: List<RefineryExtractGood>, toRefineTotal: Long?): Map<Int, Long> {
         if (toRefineTotal == null) return emptyMap()
         val on = goods.filter { it.refine && it.inputQuantity != null }
-        val sumOn = on.sumOf { it.inputQuantity!! }
+        val sumOn = on.mapNotNull { it.inputQuantity }.sum()
         val tol = goods.size.toLong()
         if (sumOn <= toRefineTotal + tol) return emptyMap()
         val candidates = mutableSetOf<Pair<Int, Long>>()
         for (row in on) {
-            val qty = row.inputQuantity!!
+            val qty = row.inputQuantity ?: continue
             val yieldQ = row.outputQuantity ?: continue
             if (yieldQ <= 0L) continue
-            val siblingRatios = on.filter {
-                it.rowIndex != row.rowIndex &&
-                    foldMaterial(it.rawMaterialName) == foldMaterial(row.rawMaterialName) &&
-                    (it.inputQuantity ?: 0L) > 0L && (it.outputQuantity ?: 0L) > 0L
-            }.map { it.outputQuantity!!.toDouble() / it.inputQuantity!! }
+            val siblingRatios = siblingRates(on, row)
             if (siblingRatios.isEmpty()) continue
             val rate = median(siblingRatios)
             if (rate <= 0.0) continue
@@ -344,12 +354,13 @@ object Validation {
     fun ocrChecksumRepair(goods: List<RefineryExtractGood>, toRefineTotal: Long?, witness: Map<Int, Long>): Map<Int, Long> {
         if (toRefineTotal == null || witness.isEmpty()) return emptyMap()
         val on = goods.filter { it.refine && it.inputQuantity != null }
-        val sumOn = on.sumOf { it.inputQuantity!! }
+        val sumOn = on.mapNotNull { it.inputQuantity }.sum()
         val tol = goods.size.toLong()
         if (sumOn <= toRefineTotal + tol) return emptyMap()
         val candidates = on.mapNotNull { row ->
             val fixed = witness[row.rowIndex] ?: return@mapNotNull null
-            val newSum = sumOn - row.inputQuantity!! + fixed
+            val qty = row.inputQuantity ?: return@mapNotNull null
+            val newSum = sumOn - qty + fixed
             val keepsYield = (row.outputQuantity ?: 0L) <= fixed
             if (keepsYield && newSum in (toRefineTotal - tol)..(toRefineTotal + tol)) row.rowIndex to fixed else null
         }
@@ -366,12 +377,9 @@ object Validation {
         val on = goods.filter { it.refine && (it.inputQuantity ?: 0L) > 0L && (it.outputQuantity ?: 0L) > 0L }
         val result = mutableMapOf<Int, Long>()
         for (row in on) {
-            val qty = row.inputQuantity!!
-            val yieldQ = row.outputQuantity!!
-            val siblingRates = on.filter {
-                it.rowIndex != row.rowIndex &&
-                    foldMaterial(it.rawMaterialName) == foldMaterial(row.rawMaterialName)
-            }.map { it.outputQuantity!!.toDouble() / it.inputQuantity!! }
+            val qty = row.inputQuantity ?: continue
+            val yieldQ = row.outputQuantity ?: continue
+            val siblingRates = siblingRates(on, row)
             if (siblingRates.size < 2) continue
             val rate = median(siblingRates)
             if (rate <= 0.0) continue
@@ -409,10 +417,7 @@ object Validation {
             val ocrYield = reading.yield_ ?: continue
             if (ocrYield == vlmYield || ocrYield !in 1L..qty) continue
             if (ocrYield !in confusableEdits(vlmYield)) continue
-            val siblingRates = on.filter {
-                it.rowIndex != good.rowIndex &&
-                    foldMaterial(it.rawMaterialName) == foldMaterial(good.rawMaterialName)
-            }.map { it.outputQuantity!!.toDouble() / it.inputQuantity!! }
+            val siblingRates = siblingRates(on, good)
             if (siblingRates.size < 2) continue
             val rate = median(siblingRates)
             if (rate <= 0.0) continue
@@ -517,73 +522,95 @@ object Validation {
     ): ValidatedOrder {
         val warnings = mutableSetOf<ExtractWarning>()
         if (stitch.scrollGap) warnings += ExtractWarning.SCROLL_GAP
-        val goods = mutableListOf<RefineryExtractGood>()
-
-        stitch.rows.forEachIndexed { index, row ->
-            val inert = isInertRow(row.name)
-            val qty = PanelValues.toQuantity(row.qty)
-            val readQuality = PanelValues.toQuality(row.quality)
-            val readYield = PanelValues.toQuantity(row.yield_)
-            val quality = if (inert && readQuality != null) 0 else readQuality
-            val yieldQty = if (inert && readYield != null) 0L else readYield
-            val refineKnown = row.refine == "ON" || row.refine == "OFF"
-            val refineFromToggle = if (refineKnown) row.refine == "ON" else true
-
-            val refineFromYield = if (inert) false else yieldRefineSignal(row)
-            val refine = refineFromYield ?: refineFromToggle
-            val refineCorrected = refineKnown && refineFromYield != null && refineFromYield != refineFromToggle
-            val inertCorrected = inert && (quality != readQuality || yieldQty != readYield)
-
-            val qtyImplausible = row.qty != null && qty == null
-            val qualityImplausible = row.quality != null && quality == null
-            val qualityOutOfRange = quality != null && quality !in 0..1000
-            val yieldImplausible = row.yield_ != null && row.yield_ != "--" && yieldQty == null
-            val yieldExceedsQty = yieldQty != null && qty != null && yieldQty > qty
-            val implausible = qtyImplausible || qualityImplausible || qualityOutOfRange ||
-                yieldImplausible || yieldExceedsQty
-
-            var confidence = when {
-                implausible -> CONFIDENCE_IMPLAUSIBLE
-                !refineKnown -> CONFIDENCE_REFINE_UNREADABLE
-                refineCorrected || inertCorrected -> CONFIDENCE_REFINE_CORRECTED
-                else -> CONFIDENCE_OK
-            }
-            if (crossCheck != null) {
-                if (index in crossCheck.corrected) {
-                    confidence = minOf(confidence, CONFIDENCE_VERIFY_CORRECTED)
-                    warnings += ExtractWarning.VERIFY_CORRECTED
-                }
-                if (index in crossCheck.contested) {
-                    confidence = minOf(confidence, CONFIDENCE_VERIFY_CONTESTED)
-                    warnings += ExtractWarning.VERIFY_MISMATCH
-                }
-            }
-            if (row.contested) {
-                confidence = minOf(confidence, CONFIDENCE_STITCH_CONTESTED)
-                warnings += ExtractWarning.STITCH_CONTESTED
-            }
-            if (implausible) {
-                warnings += ExtractWarning.IMPLAUSIBLE_CELL
-            }
-            if (refineCorrected) {
-                warnings += ExtractWarning.REFINE_CORRECTED
-            }
-
-            goods += RefineryExtractGood(
-                rowIndex = index,
-                rawMaterialName = row.name,
-                quality = quality,
-                inputQuantity = qty,
-                outputQuantity = yieldQty,
-                refine = refine,
-                confidence = confidence,
-                sourceImage = row.sourceImage,
-            )
-        }
-
+        val goods = stitch.rows.mapIndexed { index, row ->
+            validateRow(index, row, crossCheck, warnings)
+        }.toMutableList()
         if (recheck != null && QuotedRowRepair.recheckAmounts(stitch, goods, recheck)) {
             warnings += ExtractWarning.OCR_RECHECKED
         }
+        val anchorContested = toRefineContested || crossCheck?.headerToRefineContested == true
+        val total = PanelValues.toQuantity(stitch.toRefine)
+        checkAmounts(goods, total, anchorContested, glyphVeto, qtyOcrWitness, ocr, warnings)
+        checkQuality(stitch, goods, digitFixes, recheck, crossCheck, ocr, qtyOcrContested, warnings)
+        return validateHeader(stitch, goods, crossCheck, total, anchorContested, warnings)
+    }
+
+    private fun validateRow(
+        index: Int,
+        row: StitchedRow,
+        crossCheck: CrossModelVerify.Outcome?,
+        warnings: MutableSet<ExtractWarning>,
+    ): RefineryExtractGood {
+        val inert = isInertRow(row.name)
+        val qty = PanelValues.toQuantity(row.qty)
+        val readQuality = PanelValues.toQuality(row.quality)
+        val readYield = PanelValues.toQuantity(row.yield_)
+        val quality = if (inert && readQuality != null) 0 else readQuality
+        val yieldQty = if (inert && readYield != null) 0L else readYield
+        val refineKnown = row.refine == "ON" || row.refine == "OFF"
+        val refineFromToggle = if (refineKnown) row.refine == "ON" else true
+
+        val refineFromYield = if (inert) false else yieldRefineSignal(row)
+        val refine = refineFromYield ?: refineFromToggle
+        val refineCorrected = refineKnown && refineFromYield != null && refineFromYield != refineFromToggle
+        val inertCorrected = inert && (quality != readQuality || yieldQty != readYield)
+
+        val qtyImplausible = row.qty != null && qty == null
+        val qualityImplausible = row.quality != null && quality == null
+        val qualityOutOfRange = quality != null && quality !in 0..1000
+        val yieldImplausible = row.yield_ != null && row.yield_ != "--" && yieldQty == null
+        val yieldExceedsQty = yieldQty != null && qty != null && yieldQty > qty
+        val implausible = qtyImplausible || qualityImplausible || qualityOutOfRange ||
+            yieldImplausible || yieldExceedsQty
+
+        var confidence = when {
+            implausible -> CONFIDENCE_IMPLAUSIBLE
+            !refineKnown -> CONFIDENCE_REFINE_UNREADABLE
+            refineCorrected || inertCorrected -> CONFIDENCE_REFINE_CORRECTED
+            else -> CONFIDENCE_OK
+        }
+        if (crossCheck != null) {
+            if (index in crossCheck.corrected) {
+                confidence = minOf(confidence, CONFIDENCE_VERIFY_CORRECTED)
+                warnings += ExtractWarning.VERIFY_CORRECTED
+            }
+            if (index in crossCheck.contested) {
+                confidence = minOf(confidence, CONFIDENCE_VERIFY_CONTESTED)
+                warnings += ExtractWarning.VERIFY_MISMATCH
+            }
+        }
+        if (row.contested) {
+            confidence = minOf(confidence, CONFIDENCE_STITCH_CONTESTED)
+            warnings += ExtractWarning.STITCH_CONTESTED
+        }
+        if (implausible) {
+            warnings += ExtractWarning.IMPLAUSIBLE_CELL
+        }
+        if (refineCorrected) {
+            warnings += ExtractWarning.REFINE_CORRECTED
+        }
+
+        return RefineryExtractGood(
+            rowIndex = index,
+            rawMaterialName = row.name,
+            quality = quality,
+            inputQuantity = qty,
+            outputQuantity = yieldQty,
+            refine = refine,
+            confidence = confidence,
+            sourceImage = row.sourceImage,
+        )
+    }
+
+    private fun checkAmounts(
+        goods: MutableList<RefineryExtractGood>,
+        header: Long?,
+        anchorContested: Boolean,
+        glyphVeto: OcrCrossCheck.GlyphVeto,
+        qtyOcrWitness: Map<Int, Long>,
+        ocr: Map<Int, PanelOcr.RowReading>,
+        warnings: MutableSet<ExtractWarning>,
+    ) {
         val ratioOutliers = yieldRatioOutliers(goods)
         if (ratioOutliers.isNotEmpty()) {
             warnings += ExtractWarning.YIELD_RATIO_OUTLIER
@@ -594,7 +621,6 @@ object Validation {
             }
         }
 
-        val anchorContested = toRefineContested || (crossCheck?.headerToRefineContested ?: false)
         if (anchorContested) {
             warnings += ExtractWarning.TO_REFINE_CONTESTED
         }
@@ -610,7 +636,6 @@ object Validation {
         val repair = if (anchorContested) {
             emptyMap()
         } else {
-            val header = PanelValues.toQuantity(stitch.toRefine)
             checksumRepair(goods, header).unlessVetoed { it.inputQuantity }
                 .ifEmpty { ocrChecksumRepair(goods, header, qtyOcrWitness).unlessVetoed { it.inputQuantity } }
         }
@@ -653,9 +678,20 @@ object Validation {
                 }
             }
         }
+    }
 
+    private fun checkQuality(
+        stitch: StitchResult,
+        goods: MutableList<RefineryExtractGood>,
+        digitFixes: Map<Int, OcrCrossCheck.DigitFix>,
+        recheck: OcrCrossCheck.Result?,
+        crossCheck: CrossModelVerify.Outcome?,
+        ocr: Map<Int, PanelOcr.RowReading>,
+        qtyOcrContested: Set<Int>,
+        warnings: MutableSet<ExtractWarning>,
+    ) {
         for ((index, fix) in digitFixes) {
-            val row = goods[index]
+            val row = goods.getOrNull(index) ?: continue
             val confidence = minOf(row.confidence, CONFIDENCE_OCR_CORRECTED)
             goods[index] = when (fix) {
                 is OcrCrossCheck.DigitFix.Quality -> row.copy(quality = fix.value, confidence = confidence)
@@ -698,7 +734,16 @@ object Validation {
                 }
             }
         }
+    }
 
+    private fun validateHeader(
+        stitch: StitchResult,
+        goods: List<RefineryExtractGood>,
+        crossCheck: CrossModelVerify.Outcome?,
+        toRefineTotal: Long?,
+        anchorContested: Boolean,
+        warnings: MutableSet<ExtractWarning>,
+    ): ValidatedOrder {
         if (!stitch.quoted) {
             warnings += ExtractWarning.UNQUOTED_ORDER
         }
@@ -712,7 +757,6 @@ object Validation {
             warnings += ExtractWarning.CTA_MISMATCH
         }
 
-        val toRefineTotal = PanelValues.toQuantity(stitch.toRefine)
         if (!anchorContested && sumMismatch(goods, toRefineTotal)) {
             warnings += ExtractWarning.SUM_MISMATCH
         }

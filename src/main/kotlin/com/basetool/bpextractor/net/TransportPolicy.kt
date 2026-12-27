@@ -2,21 +2,27 @@ package com.basetool.bpextractor.net
 
 import java.net.URI
 
-/**
- * Decides which server URLs the outbound clients ([BasetoolIngestClient], `auth.DeviceGrantClient`)
- * may talk to: `https` anywhere, plain `http` only to the local machine. The URL is parsed, never
- * prefix-matched, so look-alike hosts and user-info tricks are refused.
- */
+/** Parses outbound URLs before any connection is opened. */
 object TransportPolicy {
+    const val PRODUCTION_INGEST = "https://ingest.profit-base.online"
+    private val schemes = setOf("http", "https")
+    private val loopback = setOf("localhost", "127.0.0.1", "[::1]")
 
-    /** The only hosts plain `http` is allowed for — loopback, i.e. a developer's own machine. */
-    private val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1")
+    fun isLocalOrigin(url: String): Boolean {
+        val uri = try {
+            URI.create(url)
+        } catch (_: IllegalArgumentException) {
+            return false
+        }
+        return uri.scheme?.lowercase() in schemes && uri.host?.lowercase() in loopback &&
+            uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+            (uri.rawPath.isEmpty() || uri.rawPath == "/") && !uri.rawAuthority.endsWith(':') &&
+            (uri.port == -1 || uri.port in 1..65535)
+    }
 
-    /**
-     * True when [url] is an absolute `https` URL with a host, or an `http` URL whose host is
-     * exactly `localhost` or `127.0.0.1`. User-info (`user@host`) is refused in every case: it has
-     * no legitimate use here and is the classic way to disguise the real host.
-     */
+    fun isIngestOrigin(url: String): Boolean =
+        url.removeSuffix("/") == PRODUCTION_INGEST || isLocalOrigin(url)
+
     fun isAllowedServerUrl(url: String): Boolean {
         val uri = try {
             URI(url.trim())
@@ -27,7 +33,7 @@ object TransportPolicy {
         if (uri.rawUserInfo != null) return false
         return when (uri.scheme?.lowercase()) {
             "https" -> true
-            "http" -> host in LOOPBACK_HOSTS
+            "http" -> host in loopback
             else -> false
         }
     }

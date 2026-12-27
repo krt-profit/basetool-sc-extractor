@@ -257,11 +257,14 @@ fun CtaButton(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val bg = if (hovered && enabled) Krt.OrangeHover else Krt.Orange
+    val bg = when {
+        !enabled -> Krt.Control
+        hovered -> Krt.OrangeHover
+        else -> Krt.Orange
+    }
     Box(
         modifier = modifier
             .heightIn(min = 44.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .then(if (enabled) Modifier.bloom(Krt.Orange, if (hovered) 20.dp else 6.dp, if (hovered) 0.2f else 0.3f) else Modifier)
             .focusRing(focused, color = Krt.White)
             .background(bg, ControlShape)
@@ -271,7 +274,13 @@ fun CtaButton(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Krt.Black, maxLines = 1, softWrap = false)
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (enabled) Krt.Black else Krt.TextMuted,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -317,10 +326,9 @@ fun GhostButton(
     Box(
         modifier = modifier
             .heightIn(min = if (compact) 32.dp else 44.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .focusRing(focused)
-            .background(bg, ControlShape)
-            .border(1.dp, border, ControlShape)
+            .background(if (enabled) bg else Krt.Control, ControlShape)
+            .border(1.dp, if (enabled) border else Krt.Hairline, ControlShape)
             .hoverable(interaction, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
@@ -330,7 +338,7 @@ fun GhostButton(
         Text(
             text.uppercase(),
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-            color = fg,
+            color = if (enabled) fg else Krt.TextMuted,
             maxLines = 1,
             softWrap = false,
         )

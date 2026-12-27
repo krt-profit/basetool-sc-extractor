@@ -1,11 +1,32 @@
 package com.basetool.bpextractor.net
 
+import com.basetool.bpextractor.refinery.HttpOllamaClient
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The parsed https-or-loopback rule shared by the ingest client and the device grant (SIB-SEC-09). */
 class TransportPolicyTest {
+    @Test
+    fun onlyLocalOllamaAndApprovedIngestOrigins() {
+        for (url in listOf("http://127.0.0.1:11434", "https://localhost/", "http://[::1]:11434")) {
+            HttpOllamaClient(url)
+            ExchangeClient(url)
+        }
+        val production = "https://ingest.profit-base.online"
+        ExchangeClient(production)
+        assertFailsWith<IllegalArgumentException> { HttpOllamaClient(production) }
+        for (url in listOf(
+            "http://192.168.1.1", "https://foreign.example", "$production.example", "$production:444",
+            "http://localhost:65536", "http://localhost@evil.example", "https://name@localhost",
+            "http://localhost?x", "http://localhost#frag", "http://127.0.0.1/path", "file:///tmp",
+        )) {
+            assertFailsWith<IllegalArgumentException>(url) { HttpOllamaClient(url) }
+            assertFailsWith<IllegalArgumentException>(url) { ExchangeClient(url) }
+        }
+    }
+
 
     @Test
     fun `https is allowed for any host`() {

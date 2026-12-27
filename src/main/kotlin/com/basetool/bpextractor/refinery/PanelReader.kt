@@ -47,10 +47,12 @@ class PanelReader(
         const val KEEP_ALIVE_BATCH = "10m"
 
         /** Frozen prompt v1 (panel layout + transcription rules + markdown answer format). */
-        val PROMPT: String = PanelReader::class.java
-            .getResourceAsStream("/refinery/setup_panel_prompt_v1.txt")!!
-            .bufferedReader()
-            .readText()
+        val PROMPT: String = resource("setup_panel_prompt_v1.txt")
+
+        private fun resource(name: String): String =
+            checkNotNull(PanelReader::class.java.getResourceAsStream("/refinery/$name")) {
+                "Missing bundled panel resource: $name"
+            }.bufferedReader().use { it.readText() }
 
         /** The line of [PROMPT] after which [PROMPT_GERMAN_CLIENT] names the German labels. */
         private const val GERMAN_LABELS_AFTER = "- a bottom button labelled either CONFIRM or GET QUOTE\n"
@@ -60,10 +62,7 @@ class PanelReader(
          * keys; used only for a German-language client so every English read stays on the frozen prompt.
          */
         val PROMPT_GERMAN_CLIENT: String = run {
-            val labels = PanelReader::class.java
-                .getResourceAsStream("/refinery/setup_panel_prompt_de_labels.txt")!!
-                .bufferedReader(Charsets.UTF_8)
-                .readText()
+            val labels = resource("setup_panel_prompt_de_labels.txt")
             val normalized = PROMPT.replace("\r\n", "\n")
             check(GERMAN_LABELS_AFTER in normalized) { "prompt anchor for the German labels is missing" }
             normalized.replaceFirst(GERMAN_LABELS_AFTER, GERMAN_LABELS_AFTER + labels.replace("\r\n", "\n"))

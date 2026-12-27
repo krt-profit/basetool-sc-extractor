@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.onnxruntime)
+    implementation(libs.sigstore)
 
     constraints {
         implementation(libs.android.annotation)

@@ -52,6 +52,12 @@ $env:PROMPT_SMOKE_EXPECTED = "<corpus>\golden-expected.json" # PRIVATE, lives ne
 .\gradlew.bat test --tests '*PromptSmokeTest*' --rerun-tasks   # env changes don't invalidate the task
 ```
 
+For an offline end-to-end comparison set `OCR_ORDERS_DIR` to the private corpus and
+`OCR_ORDERS_BASELINE` to a new directory outside the checkout. Run
+`.\gradlew.bat test --tests '*OcrOrderRegressionTest' --rerun-tasks` with
+`OCR_ORDERS_RECORD=1` on the reference revision. Unset the record flag and repeat
+against the changed build. The snapshots include private exports and warnings.
+
 An **onnxruntime bump** is checked differently, and much more cheaply: `OcrDigestTest` runs the
 bundled classical-OCR reader over the whole corpus and prints a SHA-256 of every cell it
 recognised, with its box. ONNX Runtime's CPU inference is deterministic, so a clean bump is
@@ -210,8 +216,10 @@ private (guardrail 1a) and live outside the repo; ask for their path.
   out from under the installer — with size + SHA-256 verification, then a detached hidden
   PowerShell helper (`INSTALLER_SCRIPT`) runs `msiexec /i` after the app exits and
   deletes the MSI, itself and the folder again; `cleanupLeftovers()` sweeps every folder with
-  that prefix on every GUI start as the crash fallback. Only release metadata is fetched;
-  nothing is uploaded.
+  that prefix on every GUI start as the crash fallback. The update check fetches public
+  metadata and a build attestation. `ReleaseProvenance` verifies the digest, SLSA provenance,
+  GitHub OIDC issuer and exact tag-bound workflow identity using the bundled Sigstore root.
+  Keep the trust root and Gradle checksums current following the README.
   - **The updater fails closed (SIB-SEC-05, 2026-09-22).** No offer unless the MSI asset's URL
     starts with `RELEASE_DOWNLOAD_PREFIX` (this repo's `releases/download/`, parsed — no
     user-info, port or `..`) **and** the API answer carries a well-formed `sha256:` `digest`.
@@ -281,11 +289,10 @@ private (guardrail 1a) and live outside the repo; ask for their path.
   release and the provisioner apply — and the overlay says "not switched on yet, try later, save as
   JSON" instead of the raw HTTP 400. `auth/ExchangeLogin` decides
   between a silent refresh and a device login, and `auth/CredentialStore` is the DPAPI-backed
-  vault for the one "remember me" `StoredCredential`. Both clients accept a
-  server URL only through `net/TransportPolicy` — **parsed** with `java.net.URI`: `https`, or
-  plain `http` to exactly `localhost` / `127.0.0.1`, and never with user-info. A prefix check
-  (`startsWith("http://localhost")`) let `http://localhost.attacker.tld` and
-  `http://127.0.0.1@attacker.tld/` through (SIB-SEC-09); don't reintroduce one.
+  vault for the one "remember me" `StoredCredential`. The ingest origin must be the production gateway or
+  loopback. Ollama accepts only loopback HTTP(S) origins and bypasses proxies.
+  `IssuerEndpoints` discovers the three device-flow endpoints once per client and requires
+  exact issuer equality and same-origin URLs. Unreachable discovery falls back to fixed paths.
   - **Identity lives on the app origin, and `PROD_ISSUER` is the only copy of that fact here.**
     ADR-0166 moved Keycloak under `https://profit-base.online/auth` (the realm is now `basetool`) and retired
     `keycloak.profit-base.online` outright; the constant still named the dead host and every send
@@ -350,7 +357,10 @@ private (guardrail 1a) and live outside the repo; ask for their path.
 - **`Main.kt`** — entry point: opens the Compose GUI (`guiMain`). Keep
   the GUI a thin shell over `BlueprintExtractor`; business logic stays in the parser/
   extractor so tests cover it without a UI. `guiMain` also owns the update flow state
-  (check on start, download with progress, launch installer, exit).
+  (check on start, download with progress, launch installer, exit). Blueprint state and steps
+  live in `BlueprintScreen`, `BlueprintSetup`, `BlueprintExtraction` and `BlueprintSummary`.
+  Settings writers use `AppConfigStore.shared.update` for serialized atomic replacement.
+  The window reports errors through `SettingsNotices` and damaged files are backed up.
 - **`ui/`** — `Theme.kt` (KRT brand tokens), `KrtComponents.kt` (HUD components),
   `WindowChrome.kt` (custom undecorated title bar), `Navigation.kt` (`CommandStrip`:
   Top-Tabs + the active workflow's inline stepper in ONE band, plus the DE/EN toggle),
@@ -376,7 +386,8 @@ private (guardrail 1a) and live outside the repo; ask for their path.
   never persisted) polls once per second and takes each *new* clipboard image — told apart by
   `ImageIntake.fingerprint` — through the same path, so a PrtScn in the game needs no window
   switch; it deliberately uses no global keyboard hook),
-  `FilePicker.kt` (the KRT in-app file/folder picker — never native dialogs),
+  `FilePicker.kt` (the in-app picker, backed by `PickerState`, `PickerFiles`,
+  `PickerNavigation` and `PickerEntries`),
   `i18n/Strings.kt` (the DE/EN string catalogues + `LocalStrings`).
 
 ## Conventions

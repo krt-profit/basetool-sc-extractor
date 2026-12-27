@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import com.basetool.bpextractor.AppState
+import com.basetool.bpextractor.config.AppConfigStore
 import com.basetool.bpextractor.BlueprintExtractor
 import com.basetool.bpextractor.ExtractorScreen
 import com.basetool.bpextractor.ToastInfo
@@ -201,6 +202,13 @@ class UiGalleryTest {
         val update = UpdateInfo("2.11.0", "v2.11.0", "https://example.invalid/x.msi", 58_000_000, "0".repeat(64))
         val list = mutableListOf<Shot>()
 
+        val broken = java.nio.file.Files.createTempDirectory(f.root.toPath(), "settings-").toFile()
+        File(broken, "config.json").writeText("{")
+        val settings = AppConfigStore(broken).apply { load() }
+        list += Shot("01-settings-backup", 640, 520) {
+            StartFrame()
+            SettingsNotices(settings)
+        }
         list += Shot("01-start") { StartFrame() }
         list += Shot("01-start-en", lang = Lang.EN) { StartFrame(lang = Lang.EN) }
         list += Shot("01-start-small", 640, 520) { StartFrame() }
@@ -354,6 +362,11 @@ class UiGalleryTest {
             })
         }
 
+        list += Shot("40-rf-offline") { RefineryFrame(RefineryUiState()) }
+        list += Shot("40-rf-offline-small", 640, 520) { RefineryFrame(RefineryUiState()) }
+        list += Shot("40-rf-local-only") {
+            RefineryFrame(f.rf().apply { editEndpoint("https://remote.example") })
+        }
         list += Shot("40-rf-preflight-checking") { RefineryFrame(f.rf()) }
         list += Shot("40-rf-preflight-ready") { RefineryFrame(f.rf(OllamaStatus.Ready, HardwareTier.RECOMMENDED)) }
         list += Shot("40-rf-preflight-ready-en", lang = Lang.EN) { RefineryFrame(f.rf(OllamaStatus.Ready, HardwareTier.RECOMMENDED), Lang.EN) }

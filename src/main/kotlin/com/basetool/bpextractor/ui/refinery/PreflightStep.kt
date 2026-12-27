@@ -63,7 +63,7 @@ fun PreflightStep(state: RefineryUiState, appScope: CoroutineScope) {
             },
         ) {
             PanelCard(strings.rfOcrTitle, Krt.Success, Modifier.fillMaxWidth()) {
-                Text(strings.rfOcrHint, style = MaterialTheme.typography.bodyMedium)
+                Text(strings.rfOcrHint, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                 KrtCheckbox(
                     checked = state.usePrimary,
                     onCheckedChange = { state.chooseAssistance(appScope, it, state.useSecondary) },
@@ -113,11 +113,15 @@ private fun OllamaCard(state: RefineryUiState, appScope: CoroutineScope, modifie
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KrtTextField(
                 value = state.endpoint,
-                onValueChange = { state.endpoint = it },
+                onValueChange = state::editEndpoint,
                 placeholder = "http://localhost:11434",
-                enabled = status !is OllamaStatus.Pulling,
+                enabled = state.canChooseAssistance,
                 modifier = Modifier.weight(1f),
             )
+        }
+        if (!state.endpointAllowed) {
+            Text(strings.rfLocalOnly, style = MaterialTheme.typography.bodyMedium, color = Krt.DangerText)
+            return@PanelCard
         }
         KeyValueRow(strings.rfModelLabel, state.selectedModel)
 

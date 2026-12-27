@@ -1,5 +1,6 @@
 package com.basetool.bpextractor.refinery
 
+import com.basetool.bpextractor.net.TransportPolicy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -68,9 +69,16 @@ interface OllamaApi {
  * Production [OllamaApi] over the JDK's [HttpClient], against a configurable endpoint (Ollama's
  * default is `http://localhost:11434`). Connect timeouts are short, read timeouts generous.
  */
-class HttpOllamaClient(private val endpoint: String = DEFAULT_ENDPOINT) : OllamaApi {
+class HttpOllamaClient(endpoint: String = DEFAULT_ENDPOINT) : OllamaApi {
+
+    private val endpoint = endpoint.removeSuffix("/")
+
+    init {
+        require(TransportPolicy.isLocalOrigin(endpoint)) { "Ollama requires a loopback origin" }
+    }
 
     private val http: HttpClient = HttpClient.newBuilder()
+        .proxy(HttpClient.Builder.NO_PROXY)
         .connectTimeout(Duration.ofSeconds(3))
         .build()
 

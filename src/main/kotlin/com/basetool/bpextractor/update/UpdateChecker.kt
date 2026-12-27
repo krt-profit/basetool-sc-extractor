@@ -53,16 +53,7 @@ data class UpdateInfo(
 /** Major/minor/patch plus an optional pre-release suffix (`2.4.0-rc1`). */
 internal data class ParsedVersion(val major: Int, val minor: Int, val patch: Int, val preRelease: String?)
 
-/**
- * The GUI's update check against this repo's public GitHub releases. On start the latest release is
- * fetched, any failure being skipped silently; a newer one is offered for download into a fresh temp
- * folder ([newUpdateDir]), and a detached PowerShell helper installs it after the app exits and
- * cleans up. [cleanupLeftovers] sweeps leftover folders on every start.
- *
- * Fails closed: an offer needs an MSI under [RELEASE_DOWNLOAD_PREFIX] with a well-formed `sha256:`
- * digest, verified after the download and before every `msiexec` run. Only release metadata is
- * fetched; no usage data is sent.
- */
+/** Offers only attested MSI updates and rechecks the digest on download and installation. */
 object UpdateChecker {
 
     /** The public repo whose releases are checked. */
@@ -93,22 +84,25 @@ object UpdateChecker {
      */
     fun checkForUpdate(currentVersion: String): UpdateInfo? =
         try {
-            val request = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/$REPO/releases/latest"))
-                .timeout(Duration.ofSeconds(10))
-                .header("Accept", "application/vnd.github+json")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", "basetool-sc-extractor/$currentVersion")
-                .GET()
-                .build()
-            val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-            if (response.statusCode() == 200) {
-                selectUpdate(parseLatestRelease(response.body()), currentVersion)
-            } else {
-                null
+            val release = github("releases/latest", currentVersion)?.let(::parseLatestRelease)
+            selectUpdate(release, currentVersion)?.takeIf { candidate ->
+                val proof = github("attestations/sha256:${candidate.msiSha256}", currentVersion)
+                proof != null && ReleaseProvenance.covers(candidate.tagName, candidate.msiSha256, proof)
             }
         } catch (_: Exception) {
             null
         }
+
+    private fun github(path: String, currentVersion: String): String? {
+        val request = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/$REPO/$path"))
+            .timeout(Duration.ofSeconds(10))
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "basetool-sc-extractor/$currentVersion")
+            .build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+        return response.body().takeIf { response.statusCode() == 200 }
+    }
 
     /** Parse a `releases/latest` JSON body; null when it isn't one (error answers, garbage). */
     fun parseLatestRelease(body: String): GitHubRelease? =
@@ -118,12 +112,8 @@ object UpdateChecker {
             null
         }
 
-    /**
-     * Decides whether [release] is an offerable update over [currentVersion]: published, newer, and
-     * carrying an MSI asset under [RELEASE_DOWNLOAD_PREFIX] with a well-formed SHA-256 digest; otherwise
-     * `null`.
-     */
-    fun selectUpdate(release: GitHubRelease?, currentVersion: String): UpdateInfo? {
+    /** Selects a candidate whose provenance must still be verified before an offer. */
+    internal fun selectUpdate(release: GitHubRelease?, currentVersion: String): UpdateInfo? {
         if (release == null || release.draft || release.prerelease) return null
         if (!isNewerVersion(release.tagName, currentVersion)) return null
         val msi = release.assets.firstOrNull { it.name.endsWith(".msi", ignoreCase = true) } ?: return null

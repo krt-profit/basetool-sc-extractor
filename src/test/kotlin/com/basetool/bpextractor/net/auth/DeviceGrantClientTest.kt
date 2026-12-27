@@ -52,6 +52,67 @@ class DeviceGrantClientTest {
 
     private fun client() = DeviceGrantClient(issuer = issuer)
 
+    private fun metadata(base: String = issuer) = """{
+        "issuer":"$issuer",
+        "device_authorization_endpoint":"$base/device",
+        "token_endpoint":"$base/token",
+        "revocation_endpoint":"$base/revoke"
+    }"""
+
+    @Test
+    fun usesDiscoveryOnceForAllDeviceEndpoints() {
+        val calls = AtomicInteger()
+        server.createContext("/.well-known/openid-configuration") {
+            calls.incrementAndGet()
+            respond(it, 200, metadata())
+        }
+        server.createContext("/device") {
+            respond(it, 200, """{"device_code":"D","user_code":"U","verification_uri":"https://kc/device","expires_in":60,"interval":1}""")
+        }
+        server.createContext("/token") {
+            respond(it, 200, """{"access_token":"A","refresh_token":"R","token_type":"DPoP","expires_in":60,"scope":"openid"}""")
+        }
+        val revoked = AtomicInteger()
+        server.createContext("/revoke") {
+            revoked.incrementAndGet()
+            respond(it, 200, "{}")
+        }
+        val client = client()
+        assertEquals("D", client.requestDeviceCode().deviceCode)
+        assertEquals("A", client.refreshAccessToken("R").accessToken)
+        client.revoke("R")
+        assertEquals(1, revoked.get())
+        assertEquals(1, calls.get())
+    }
+
+    @Test
+    fun rejectsMismatchedIssuerOrAnyForeignEndpoint() {
+        for (body in listOf(
+            metadata().replaceFirst(issuer, "$issuer/other"),
+            metadata().replace("$issuer/token", "https://foreign.example/token"),
+            metadata().replace("$issuer/revoke", "http://localhost:1/revoke"),
+            metadata("https://localhost"),
+            "{}",
+        )) {
+            assertFailsWith<DeviceGrantException> { IssuerEndpoints.parse(issuer, body) }
+        }
+    }
+
+    @Test
+    fun productionDiscoveryCannotDowngradeToHttp() {
+        val pinned = DeviceGrantClient.PROD_ISSUER
+        val valid = metadata().replace(issuer, pinned)
+        assertEquals("$pinned/token", IssuerEndpoints.parse(pinned, valid).token)
+        val downgrade = valid.replace("$pinned/token", pinned.replace("https:", "http:") + "/token")
+        assertFailsWith<DeviceGrantException> { IssuerEndpoints.parse(pinned, downgrade) }
+    }
+
+    @Test
+    fun missingDiscoveryKeepsKeycloakRoutes() {
+        server.createContext("/.well-known/openid-configuration") { respond(it, 503, "") }
+        assertEquals("DEV-1", client().requestDeviceCode().deviceCode)
+    }
+
     private fun respond(ex: HttpExchange, code: Int, body: String) {
         val bytes = body.trimIndent().toByteArray()
         ex.responseHeaders.add("Content-Type", "application/json")
@@ -247,6 +308,8 @@ class DeviceGrantClientTest {
                     DeviceGrantClient(issuer = raw.baseUrl).refreshAccessToken("OLD-RT", DpopKey.generate())
 
                 assertEquals("AT2", token.accessToken, "the corrected retry must succeed")
+                assertEquals(1, raw.discoveryRequests.size)
+                assertNull(raw.discoveryRequests.single().header("DPoP"))
                 assertEquals(2, raw.received.size, "exactly one retry")
                 val sent = raw.received.map { assertNotNull(it.header("DPoP")) }
                 val shift =

@@ -26,6 +26,33 @@ class AppConfigStoreTest {
     }
 
     @Test
+    fun writeFailureIsObservableAndDoesNotReplaceAnUnreadableFile() {
+        val path = File(dir, "config.json")
+        assertTrue(path.mkdir())
+        val store = AppConfigStore(dir)
+        assertFalse(store.save(AppConfig()))
+        assertEquals(SettingsProblem.WRITE, store.problem.value)
+        assertTrue(path.isDirectory)
+    }
+
+    @Test
+    fun damagedSettingsArePreservedWithoutReplacingAnOlderBackup() {
+        val store = AppConfigStore(dir)
+        val file = File(dir, "config.json")
+        for (index in 0..1) {
+            file.writeText("broken $index")
+            assertEquals(AppConfig(), store.load())
+            assertEquals(SettingsProblem.CORRUPT, store.problem.value)
+            store.acknowledge(SettingsProblem.CORRUPT)
+            assertEquals(AppConfig(), store.load())
+            assertNull(store.problem.value)
+            assertTrue(store.save(AppConfig(consentGiven = true)))
+        }
+        assertEquals("broken 0", File(dir, "config.json.bak").readText())
+        assertEquals("broken 1", File(dir, "config.json.bak.1").readText())
+    }
+
+    @Test
     fun returnsDefaultsWhenMissing() {
         val config = AppConfigStore(dir).load()
         assertEquals(AppConfig.DEFAULT_INGEST_BASE_URL, config.ingestBaseUrl)
