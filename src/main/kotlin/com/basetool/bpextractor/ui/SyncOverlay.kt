@@ -49,9 +49,9 @@ fun SyncOverlay(controller: SyncController, appScope: CoroutineScope) {
                 is SyncState.CheckingAccount -> LoadingLine(strings.sync.checkingAccount)
                 is SyncState.Syncing -> LoadingLine(strings.sync.syncing)
                 is SyncState.AccountMismatch ->
-                    Text(strings.sync.mismatchBody(state.handle), style = MaterialTheme.typography.bodyMedium, color = Krt.White)
+                    Text(strings.sync.mismatchBody(state.handle), style = MaterialTheme.typography.bodyMedium, color = Krt.Strong)
                 is SyncState.AccountUnconfirmed ->
-                    Text(strings.sync.unconfirmedBody(state.handle), style = MaterialTheme.typography.bodyMedium, color = Krt.White)
+                    Text(strings.sync.unconfirmedBody(state.handle), style = MaterialTheme.typography.bodyMedium, color = Krt.Strong)
                 is SyncState.Done -> ReportBody(strings.sync, state.report)
                 is SyncState.Error ->
                     Text(sendErrorText(strings.send, state.error), style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
@@ -61,21 +61,21 @@ fun SyncOverlay(controller: SyncController, appScope: CoroutineScope) {
         footer = {
             when (state) {
                 is SyncState.Consent -> {
-                    GhostButton(strings.cancel, onClick = { controller.dismiss() })
+                    GhostButton(strings.cancel, modifier = cancelFocus(), onClick = { controller.dismiss() })
                     CtaButton(strings.sync.consentConfirm, onClick = { controller.confirmConsent(appScope) })
                 }
                 is SyncState.Authenticating -> {
                     GhostButton(strings.send.authOpenBrowser, onClick = { controller.reopenBrowser() })
                     Spacer(Modifier.weight(1f))
-                    GhostButton(strings.cancel, onClick = { controller.dismiss() })
+                    GhostButton(strings.cancel, modifier = cancelFocus(), onClick = { controller.dismiss() })
                 }
                 is SyncState.CheckingAccount, is SyncState.Syncing -> {}
                 is SyncState.AccountMismatch -> {
                     GhostButton(strings.sync.mismatchContinue, onClick = { controller.continueWithAccount(appScope) })
-                    CtaButton(strings.cancel, onClick = { controller.dismiss() })
+                    CtaButton(strings.cancel, modifier = cancelFocus(), onClick = { controller.dismiss() })
                 }
                 is SyncState.AccountUnconfirmed -> {
-                    GhostButton(strings.cancel, onClick = { controller.dismiss() })
+                    GhostButton(strings.cancel, modifier = cancelFocus(), onClick = { controller.dismiss() })
                     CtaButton(strings.sync.unconfirmedContinue, onClick = { controller.continueWithAccount(appScope) })
                 }
                 is SyncState.Done -> {
@@ -101,7 +101,7 @@ private fun ReportBody(strings: SyncStrings, report: SyncReport?) {
     if (report == null) {
         Text(strings.resultNothing, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
     } else {
-        Text(strings.resultAdded(report.added, report.alreadyOwned), style = MaterialTheme.typography.bodyMedium, color = Krt.White)
+        Text(strings.resultAdded(report.added, report.alreadyOwned), style = MaterialTheme.typography.bodyMedium, color = Krt.Strong)
         NameList(strings.resultRemovedElsewhere(report.removedElsewhere.size), report.removedElsewhere.map { it.name })
         NameList(strings.resultUnmatched(report.unmatched.size), report.unmatched)
         NameList(strings.resultAmbiguous(report.ambiguous.size), report.ambiguous)
@@ -113,6 +113,6 @@ private fun ReportBody(strings: SyncStrings, report: SyncReport?) {
 @Composable
 private fun NameList(heading: String, names: List<String>) {
     if (names.isEmpty()) return
-    Text(heading, style = MaterialTheme.typography.labelLarge, color = Krt.White)
+    Text(heading, style = MaterialTheme.typography.labelLarge, color = Krt.Strong)
     Text(names.joinToString("\n") { "· $it" }, style = MaterialTheme.typography.bodySmall, color = Krt.Gray1)
 }

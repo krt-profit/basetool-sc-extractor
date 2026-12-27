@@ -10,8 +10,7 @@ import java.nio.file.Path
  * Resolution order:
  * 1. the `OCR_MODELS_DIR` environment override, a folder holding [DET_FILE], [REC_FILE] and
  *    [DICT_FILE];
- * 2. the bundled classpath resources under `/ocr/`. When absent, [get] returns `null` and the
- *    pipeline runs without the OCR cross-check.
+ * 2. the bundled classpath resources under `/ocr/`. The default pipeline requires these models.
  */
 object OcrModels {
 
@@ -30,7 +29,7 @@ object OcrModels {
     @Volatile
     private var instance: PanelOcr? = null
 
-    /** The shared [PanelOcr], or null when no models are available (OCR cross-check disabled). */
+    /** The shared [PanelOcr], or null when no models are available for the current installation. */
     fun get(): PanelOcr? {
         if (loaded) return instance
         synchronized(this) {

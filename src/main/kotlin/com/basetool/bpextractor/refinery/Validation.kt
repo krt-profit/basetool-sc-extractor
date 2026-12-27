@@ -11,6 +11,9 @@ enum class ExtractWarning {
     /** Σ QTY of the visible refine-ON rows exceeds the TO REFINE header — impossible, mis-read. */
     SUM_MISMATCH,
 
+    /** Scrollbar positions show an uncovered part of the materials list. */
+    SCROLL_GAP,
+
     /** At least one cell that must be numeric did not parse (e.g. HUD-marker bleed-through). */
     IMPLAUSIBLE_CELL,
 
@@ -20,10 +23,7 @@ enum class ExtractWarning {
      */
     REFINE_CORRECTED,
 
-    /**
-     * Cross-model verify: a disagreeing QTY cell was resolved via the TO REFINE checksum — the
-     * verify model's value made Σ QTY(ON) land on the header total where the primary's did not.
-     */
+    /** An independent check confirmed the verifier's quantity or yield. */
     VERIFY_CORRECTED,
 
     /**
@@ -109,6 +109,15 @@ enum class ExtractWarning {
      * show the unrepaired digit ([GlyphTopology]); the export keeps the read value and review must decide.
      */
     GLYPH_VETOED,
+
+    /** Digit shapes disambiguated a quality or an inert quantity. */
+    DIGIT_CORRECTED,
+
+    /** A disputed cell passed the OCR and row consistency checks. */
+    OCR_RECHECKED,
+
+    /** Missing or ambiguous cells need user review. */
+    OCR_REVIEW,
 }
 
 /** The validated order: contract-ready goods + order fields + warnings + layout confidence. */
@@ -277,7 +286,7 @@ object Validation {
     }
 
     /** Fold a material name for grouping: trim, uppercase, collapse spaces, normalise bracket style. */
-    private fun foldMaterial(name: String): String =
+    internal fun foldMaterial(name: String): String =
         name.trim().uppercase().replace(Regex("\\s+"), " ").replace('[', '(').replace(']', ')')
 
     private fun median(values: List<Double>): Double {
@@ -470,6 +479,27 @@ object Validation {
         return out
     }
 
+    /** Applies all evidence from the same panel read to an order. */
+    fun validateWithOcr(
+        stitch: StitchResult,
+        crossCheck: CrossModelVerify.Outcome?,
+        result: OcrCrossCheck.Result?,
+    ): ValidatedOrder {
+        if (result == null) return validate(stitch, crossCheck)
+        val checked = crossCheck?.let { QuotedRowRepair.confirm(it, result) }
+        return validate(
+            if (checked == null) stitch else stitch.copy(rows = checked.rows),
+            checked,
+            ocr = result.readings,
+            toRefineContested = result.toRefineContested,
+            qtyOcrContested = result.qtyContested,
+            glyphVeto = result.glyphVeto,
+            qtyOcrWitness = result.qtyWitness,
+            digitFixes = result.digitFixes,
+            recheck = result.takeIf { it.stable.isNotEmpty() },
+        )
+    }
+
     fun validate(
         stitch: StitchResult,
         crossCheck: CrossModelVerify.Outcome? = null,
@@ -482,8 +512,11 @@ object Validation {
         glyphVeto: OcrCrossCheck.GlyphVeto = OcrCrossCheck.GlyphVeto.NONE,
         /** [OcrCrossCheck]: per row, the confusable QTY edit the OCR read instead of the VLM's value. */
         qtyOcrWitness: Map<Int, Long> = emptyMap(),
+        digitFixes: Map<Int, OcrCrossCheck.DigitFix> = emptyMap(),
+        recheck: OcrCrossCheck.Result? = null,
     ): ValidatedOrder {
         val warnings = mutableSetOf<ExtractWarning>()
+        if (stitch.scrollGap) warnings += ExtractWarning.SCROLL_GAP
         val goods = mutableListOf<RefineryExtractGood>()
 
         stitch.rows.forEachIndexed { index, row ->
@@ -548,6 +581,9 @@ object Validation {
             )
         }
 
+        if (recheck != null && QuotedRowRepair.recheckAmounts(stitch, goods, recheck)) {
+            warnings += ExtractWarning.OCR_RECHECKED
+        }
         val ratioOutliers = yieldRatioOutliers(goods)
         if (ratioOutliers.isNotEmpty()) {
             warnings += ExtractWarning.YIELD_RATIO_OUTLIER
@@ -618,7 +654,19 @@ object Validation {
             }
         }
 
-        val qualityFix = resolveQuality(goods, crossCheck?.secondaryRows ?: emptyList(), ocr)
+        for ((index, fix) in digitFixes) {
+            val row = goods[index]
+            val confidence = minOf(row.confidence, CONFIDENCE_OCR_CORRECTED)
+            goods[index] = when (fix) {
+                is OcrCrossCheck.DigitFix.Quality -> row.copy(quality = fix.value, confidence = confidence)
+                is OcrCrossCheck.DigitFix.InertQuantity -> row.copy(inputQuantity = fix.value, confidence = confidence)
+            }
+            warnings += ExtractWarning.DIGIT_CORRECTED
+        }
+        if (recheck != null && QuotedRowRepair.recheckQuality(stitch, goods, recheck)) {
+            warnings += ExtractWarning.OCR_RECHECKED
+        }
+        val qualityFix = resolveQuality(goods, crossCheck?.secondaryRows ?: emptyList(), ocr - digitFixes.keys)
         if (qualityFix.corrected.isNotEmpty()) {
             warnings += ExtractWarning.OCR_CORRECTED
             for (i in goods.indices) {
@@ -639,7 +687,9 @@ object Validation {
             }
         }
 
-        val qtyContestedOff = goods.filter { it.rowIndex in qtyOcrContested && !it.refine }.map { it.rowIndex }.toSet()
+        val qtyContestedOff = goods.filter {
+            it.rowIndex in qtyOcrContested && it.rowIndex !in digitFixes && !it.refine
+        }.map { it.rowIndex }.toSet()
         if (qtyContestedOff.isNotEmpty()) {
             warnings += ExtractWarning.QTY_OCR_CONTESTED
             for (i in goods.indices) {

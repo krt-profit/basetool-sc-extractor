@@ -3,7 +3,6 @@ package com.basetool.bpextractor.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -36,15 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -62,15 +58,21 @@ import com.basetool.bpextractor.net.auth.LoginReason
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.i18n.SendStrings
 import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.StringSelection
 
+/** Requests keyboard focus when a dialog's safe action enters composition. */
+@Composable
+internal fun cancelFocus(): Modifier {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(requester) { requester.requestFocus() }
+    return Modifier.focusRequester(requester)
+}
+
 /**
- * The KRT modal (`.krt-modal`): a dimmed scrim over the whole window that dismisses on click or Esc, and a panel card with an
- * orange top edge, the HUD corner brackets and the orange bloom, holding a head with the title and a
- * close button, a scrollable body and a footer of actions. [danger] swaps the accent for red, for a
- * modal whose action destroys something.
+ * Displays a scrollable modal that dismisses on scrim click or Escape.
  *
- * @param title the title, shown upper-case
+ * @param title the dialog title
  * @param onDismiss called when the scrim, the close button or Esc dismisses the modal
  * @param danger whether the modal confirms a destructive action
  * @param subtitle an optional muted line under the title
@@ -92,9 +94,16 @@ fun KrtModal(
 ) {
     val strings = LocalStrings.current
     val accent = if (danger) Krt.Danger else Krt.Orange
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Popup(popupPositionProvider = WindowOrigin, properties = PopupProperties(focusable = true)) {
+    Popup(
+        popupPositionProvider = WindowOrigin,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+        onPreviewKeyEvent = { event ->
+            val escape = event.type == KeyEventType.KeyDown && event.key == Key.Escape
+            if (escape) onDismiss()
+            escape
+        },
+    ) {
         Box(
             modifier =
                 Modifier.fillMaxSize()
@@ -104,16 +113,6 @@ fun KrtModal(
                         indication = null,
                         onClick = onDismiss,
                     )
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                            onDismiss()
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                    .focusRequester(focus)
-                    .focusable()
                     .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -122,14 +121,8 @@ fun KrtModal(
                 modifier =
                     Modifier.widthIn(max = maxWidth)
                         .fillMaxWidth()
-                        .bloom(accent, 20.dp, 0.2f)
-                        .background(Krt.Panel, KrtShape)
-                        .border(1.dp, Krt.Hairline, KrtShape)
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(accent, size = Size(size.width, 3.dp.toPx()))
-                            drawHudBrackets(accent, 13.dp)
-                        }
+                        .bloom(accent, 20.dp, 0.2f, BoxRadius)
+                        .hudBox(bracket = accent)
                         .clickable(interactionSource = swallow, indication = null, onClick = {}),
             ) {
                 Row(
@@ -143,9 +136,9 @@ fun KrtModal(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            title.uppercase(),
+                            title,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = if (danger) Krt.DangerText else Krt.White,
+                            color = Krt.Gray1,
                         )
                         if (subtitle != null) {
                             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
@@ -205,7 +198,7 @@ fun DangerButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
             Modifier.heightIn(min = 44.dp)
                 .alpha(if (enabled) 1f else DISABLED_ALPHA)
                 .focusRing(focused)
-                .background(if (hovered && enabled) Krt.DangerHover else Krt.Danger, KrtShape)
+                .background(if (hovered && enabled) Krt.DangerHover else Krt.Danger, ControlShape)
                 .hoverable(interaction, enabled = enabled)
                 .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
                 .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
@@ -232,7 +225,7 @@ fun AuthenticatingBody(strings: SendStrings, userCode: String, reason: LoginReas
             LoginReason.SCOPE_UPGRADE -> strings.authScopeUpgrade
             LoginReason.NONE -> null
         }
-    if (reasonText != null) Text(reasonText, style = MaterialTheme.typography.bodyMedium, color = Krt.White)
+    if (reasonText != null) Text(reasonText, style = MaterialTheme.typography.bodyMedium, color = Krt.Strong)
     Text(strings.authBody, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
     var copied by remember(userCode) { mutableStateOf(false) }
     Row(
@@ -245,10 +238,10 @@ fun AuthenticatingBody(strings: SendStrings, userCode: String, reason: LoginReas
             Text(
                 userCode,
                 style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                color = Krt.White,
+                color = Krt.Strong,
                 modifier =
-                    Modifier.background(Krt.Bar, KrtShape)
-                        .border(1.dp, Krt.Hairline, KrtShape)
+                    Modifier.background(Krt.Bar, InnerShape)
+                        .border(1.dp, Krt.Hairline, InnerShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
@@ -283,10 +276,11 @@ fun InstallationLabelField(strings: SendStrings, label: String, invalid: Boolean
 }
 
 /**
- * Puts [text] on the system clipboard.
+ * Copies [text] to the supplied clipboard, defaulting to the system clipboard.
  *
  * @param text the text to copy
- * @return whether the clipboard took it
+ * @param clipboard resolves the clipboard when the user requests a copy
+ * @return whether the clipboard accepted the text
  */
-fun copyToClipboard(text: String): Boolean =
-    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }.isSuccess
+fun copyToClipboard(text: String, clipboard: () -> Clipboard = { Toolkit.getDefaultToolkit().systemClipboard }): Boolean =
+    runCatching { clipboard().setContents(StringSelection(text), null) }.isSuccess

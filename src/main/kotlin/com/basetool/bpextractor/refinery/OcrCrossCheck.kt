@@ -16,9 +16,7 @@ import java.awt.image.BufferedImage
  * 4. [Result.glyphVeto]: whether a stitched row's cell visibly shows a value a repair would replace
  *    ([GlyphTopology]).
  *
- * Every check requires a confusable single-digit edit ([Validation.confusableEdits]), so OCR noise
- * alone can only raise a review flag or hold a repair back; a value changes only where a second,
- * arithmetic witness in [Validation] agrees.
+ * [Result.digitFixes] requires independent shape evidence for every disputed digit.
  */
 object OcrCrossCheck {
 
@@ -33,6 +31,12 @@ object OcrCrossCheck {
         }
     }
 
+    /** An anchored correction corroborated by the digit shapes. */
+    sealed interface DigitFix {
+        data class Quality(val value: Int) : DigitFix
+        data class InertQuantity(val value: Long) : DigitFix
+    }
+
     /** The fused signals; [readings] and [qtyWitness] feed repairs, the rest flag or hold a repair back. */
     data class Result(
         val readings: Map<Int, PanelOcr.RowReading>,
@@ -41,6 +45,11 @@ object OcrCrossCheck {
         val glyphVeto: GlyphVeto = GlyphVeto.NONE,
         /** Per [qtyContested] row, the one confusable edit of its VLM qty the OCR qty column shows. */
         val qtyWitness: Map<Int, Long> = emptyMap(),
+        val digitFixes: Map<Int, DigitFix> = emptyMap(),
+        /** Complete OCR rows anchored independently of a disputed quantity. */
+        val alternatives: Map<Int, PanelOcr.RowReading> = emptyMap(),
+        /** Anchored disagreements that survive both crop variations. */
+        val stable: Map<Int, PanelOcr.RowReading> = emptyMap(),
     )
 
     fun read(
@@ -53,6 +62,9 @@ object OcrCrossCheck {
         val readings = HashMap<Int, PanelOcr.RowReading>()
         val qtyContested = mutableSetOf<Int>()
         val qtyWitness = HashMap<Int, Long>()
+        val fixes = mutableMapOf<Int, DigitFix>()
+        val alternatives = mutableMapOf<Int, PanelOcr.RowReading>()
+        val stable = mutableMapOf<Int, PanelOcr.RowReading>()
         val allVlmQtys = rows.mapNotNull { PanelValues.toQuantity(it.qty) }
 
         rows.forEachIndexed { i, row ->
@@ -60,14 +72,44 @@ object OcrCrossCheck {
             val pn = cache.getOrPut(row.sourceImage) { ocr.readPanel(panel) }
             val qty = PanelValues.toQuantity(row.qty) ?: return@forEachIndexed
 
-            val matches = pn.rows.filter { it.qty == qty }
-            if (matches.size == 1) readings[i] = matches.first()
+            val unique = allVlmQtys.count { it == qty } == 1
+            val alignment = RowAlignment(rows, pn.table)
+            val match = alignment.match(i, qty)
+            if (match != null) {
+                val reading = match.reading()
+                if (reading != null) readings[i] = reading
+                val primary = PanelValues.toQuality(row.quality)
+                val cell = match.quality
+                val yieldValue = PanelValues.toQuantity(row.yield_)
+                if (cell != null && primary != null && primary in 1..1000 && yieldValue != null &&
+                    yieldValue > 0 && yieldValue == match.yieldCell?.value && !row.contested &&
+                    !Validation.isInertRow(row.name)
+                ) {
+                    val resolved = DigitEvidence.resolve(ocr.cellImage(panel, cell), primary.toLong(), cell)
+                    if (resolved != null && resolved in 1L..1000L && resolved != primary.toLong()) {
+                        fixes[i] = DigitFix.Quality(resolved.toInt())
+                    }
+                }
+            }
 
             if (qty !in pn.qtyColumn) {
-                val others = allVlmQtys.filterIndexed { j, _ -> j != i }.toSet()
-                val seen = Validation.confusableEdits(qty).filter { it in pn.qtyColumn && it !in others }.toSet()
+                val seen = Validation.confusableEdits(qty).filter { it in pn.qtyColumn && it !in allVlmQtys }
                 if (seen.isNotEmpty()) qtyContested += i
-                if (seen.size == 1) qtyWitness[i] = seen.first()
+                val witness = seen.singleOrNull() ?: return@forEachIndexed
+                qtyWitness[i] = witness
+                if (unique && row.quotedRead && row.refine == "ON") {
+                    alignment.alternative(i, witness)?.let { alternatives[i] = it }
+                }
+                if (unique && !row.contested && Validation.isInertRow(row.name) && row.refine == "OFF") {
+                    val cell = alignment.inertCell(i, witness) ?: return@forEachIndexed
+                    if (DigitEvidence.resolve(ocr.cellImage(panel, cell), qty, cell) == witness) {
+                        fixes[i] = DigitFix.InertQuantity(witness)
+                    }
+                }
+            }
+            if (unique && row.quotedRead && !Validation.isInertRow(row.name) && i !in fixes) {
+                val candidate = alignment.anchoredRow(i, qtyWitness[i] ?: qty) ?: return@forEachIndexed
+                CellRecheck.read(row, candidate) { ocr.stable(panel, it) }?.let { stable[i] = it }
             }
         }
 
@@ -84,6 +126,6 @@ object OcrCrossCheck {
             GlyphTopology.arbitrate(ocr.cellImage(panel, cell), from.toString(), to.toString()) == from.toString()
         }
 
-        return Result(readings, qtyContested, toRefineContested, glyphVeto, qtyWitness)
+        return Result(readings, qtyContested, toRefineContested, glyphVeto, qtyWitness, fixes, alternatives, stable)
     }
 }

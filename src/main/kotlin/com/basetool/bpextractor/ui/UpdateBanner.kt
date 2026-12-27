@@ -49,11 +49,11 @@ fun UpdateBanner(
 ) {
     if (state is UpdateUiState.Hidden) return
     val strings = LocalStrings.current
-    val accent = if (state is UpdateUiState.Failed) Krt.Danger else Krt.Orange
+    val accent = if (state is UpdateUiState.Failed) Krt.DangerText else Krt.Orange
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .hudBox(hairline = accent, bracket = accent)
+            .notice(accent)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         when (state) {
@@ -65,7 +65,7 @@ fun UpdateBanner(
             ) {
                 StatusDot(Krt.Orange)
                 Column(Modifier.weight(1f)) {
-                    Text(strings.updTitle.uppercase(), style = MaterialTheme.typography.labelMedium, color = Krt.Orange)
+                    Text(strings.updTitle, style = MaterialTheme.typography.labelLarge, color = Krt.Gray1)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         strings.updBody(state.info.version, BlueprintExtractor.TOOL_VERSION),
@@ -86,7 +86,7 @@ fun UpdateBanner(
             ) {
                 StatusDot(Krt.Orange)
                 Column(Modifier.weight(1f)) {
-                    Text(strings.updDownloading.uppercase(), style = MaterialTheme.typography.labelMedium, color = Krt.Orange)
+                    Text(strings.updDownloading, style = MaterialTheme.typography.labelLarge, color = Krt.Gray1)
                     Spacer(Modifier.height(6.dp))
                     if (state.bytesTotal > 0) {
                         KrtProgressBar(fraction = (state.bytesDone.toFloat() / state.bytesTotal).coerceIn(0f, 1f))
@@ -113,7 +113,7 @@ fun UpdateBanner(
             ) {
                 StatusDot(Krt.Danger)
                 Column(Modifier.weight(1f)) {
-                    Text(strings.updTitle.uppercase(), style = MaterialTheme.typography.labelMedium, color = Krt.DangerText)
+                    Text(strings.updTitle, style = MaterialTheme.typography.labelLarge, color = Krt.DangerText)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         strings.updFailed(state.message),

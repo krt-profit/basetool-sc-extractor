@@ -63,7 +63,7 @@ class PromptSmokeTest {
                 var prepared = Locate.prepare(img, box)
                 var b64 = toBase64Png(prepared.readImage)
                 var panel = reader.readPanel(b64)
-                if (box != null && Locate.isUltrawide(img) && (panel == null || panel!!.rows.none { it.qty != null })) {
+                if (box != null && Locate.isUltrawide(img) && (panel == null || panel.rows.none { it.qty != null })) {
                     Locate.terminalExtentBox(img)?.takeIf { it != box }?.let { extentBox ->
                         val rescued = Locate.prepare(img, extentBox)
                         val rescuedB64 = toBase64Png(rescued.readImage)
@@ -97,7 +97,7 @@ class PromptSmokeTest {
                 report.appendLine("  !! no readable panel in this order")
                 return@forEach
             }
-            var stitched = Stitcher.stitch(reads)
+            var stitched = Stitcher.stitch(reads, panels)
             var crossCheck: CrossModelVerify.Outcome? = null
             if (verifier != null) {
                 val secondReads = verifyQueue.mapNotNull { (name, b64) ->
@@ -111,6 +111,10 @@ class PromptSmokeTest {
                         "  VERIFY ($verifyName) comparable=${crossCheck.comparable} " +
                             "corrected=${crossCheck.corrected} contested=${crossCheck.contested}",
                     )
+                    for (index in crossCheck.contested) {
+                        val row = crossCheck.secondaryRows[index]
+                        report.appendLine("    verifier[$index] quality=${row.quality} qty=${row.qty} yield=${row.yield_}")
+                    }
                     if (!crossCheck.comparable) {
                         report.appendLine("    primary rows=${stitched.rows.size}, secondary rows=${secondStitch.rows.size}:")
                         secondStitch.rows.forEach { r ->
@@ -123,7 +127,9 @@ class PromptSmokeTest {
             }
             orderReads += OcrCandidateEval.OrderReads(folder.name, stitched, crossCheck, panels.toMap())
             val ocrResult = OcrModels.get()?.let { ocr ->
-                OcrCrossCheck.read(stitched.rows, panels, ocr, PanelValues.toQuantity(stitched.toRefine))
+                OcrCrossCheck.read(
+                    stitched.rows, panels, ocr, PanelValues.toQuantity(stitched.toRefine),
+                )
             }
             if (ocrResult != null) {
                 report.appendLine(
@@ -132,15 +138,7 @@ class PromptSmokeTest {
                         (if (ocrResult.qtyContested.isNotEmpty()) " [qtyContested=${ocrResult.qtyContested}]" else ""),
                 )
             }
-            val validated = Validation.validate(
-                stitched,
-                crossCheck,
-                ocr = ocrResult?.readings ?: emptyMap(),
-                toRefineContested = ocrResult?.toRefineContested ?: false,
-                qtyOcrContested = ocrResult?.qtyContested ?: emptySet(),
-                glyphVeto = ocrResult?.glyphVeto ?: OcrCrossCheck.GlyphVeto.NONE,
-                qtyOcrWitness = ocrResult?.qtyWitness ?: emptyMap(),
-            )
+            val validated = Validation.validateWithOcr(stitched, crossCheck, ocrResult)
             report.appendLine(
                 "  VALIDATED quoted=${validated.quoted} toRefine=${validated.toRefineTotal} " +
                     "warnings=${validated.warnings}",

@@ -99,13 +99,13 @@ fun SendOverlay(
         footer = {
             when (state) {
                 is SendState.Consent -> {
-                    GhostButton(strings.cancel, onClick = { controller.dismiss() })
+                    GhostButton(strings.cancel, modifier = cancelFocus(), onClick = { controller.dismiss() })
                     CtaButton(strings.send.consentConfirm, onClick = { controller.confirmConsent(appScope) })
                 }
                 is SendState.Authenticating -> {
                     GhostButton(strings.send.authOpenBrowser, onClick = { controller.reopenBrowser() })
                     Spacer(Modifier.weight(1f))
-                    GhostButton(strings.cancel, onClick = { controller.dismiss() })
+                    GhostButton(strings.cancel, modifier = cancelFocus(), onClick = { controller.dismiss() })
                 }
                 is SendState.Sending -> {}
                 is SendState.Done -> {

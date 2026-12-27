@@ -31,6 +31,7 @@ class GlyphTopologyEval {
         val golden = Json.parseToJsonElement(expected.readText()).jsonObject
         val ocr = OcrModels.get() ?: error("bundled OCR models did not load")
 
+        val digitDecisions = sortedMapOf<String, Int>()
         val confusion = sortedMapOf<String, Int>()
         var cellsTrue = 0
         var cellsOcrWrong = 0
@@ -62,12 +63,23 @@ class GlyphTopologyEval {
                     val truthDigits = truth.toString()
                     if (truthDigits.length != cell.digits.length) continue
                     cellsTrue++
-                    val crop = panel.getSubimage(
-                        cell.box.x0.coerceIn(0, panel.width - 1),
-                        cell.box.y0.coerceIn(0, panel.height - 1),
-                        cell.box.width.coerceIn(1, panel.width - cell.box.x0.coerceIn(0, panel.width - 1)),
-                        cell.box.height.coerceIn(1, panel.height - cell.box.y0.coerceIn(0, panel.height - 1)),
-                    )
+                    val crop = ocr.cellImage(panel, cell)
+                    if (read == truth) {
+                        for (i in truthDigits.indices) {
+                            val digit = truthDigits[i]
+                            if (digit !in "08" || i == 0) continue
+                            val edit = truthDigits.replaceRange(i, i + 1, if (digit == '0') "8" else "0").toLong()
+                            val key = when (DigitEvidence.resolve(crop, edit, cell)) {
+                                truth -> "right"
+                                null -> "abstained"
+                                else -> "wrong"
+                            }
+                            digitDecisions.merge(key, 1, Int::plus)
+                            if (key == "wrong") {
+                                features += "0/8 disagreement $orderName ${image.name} ${cell.box} $read vs $edit"
+                            }
+                        }
+                    }
                     val topo = GlyphTopology.read(crop, truthDigits.length)
                     if (topo != null) {
                         segmented++
@@ -116,6 +128,7 @@ class GlyphTopologyEval {
                 }
             }
         }
+        println("DIGIT 0/8 challenges $digitDecisions")
         println("GLYPH cells=$cellsTrue segmented=$segmented ocrWrong=$cellsOcrWrong $ocrWrongOutcomes")
         println("GLYPH arbitrations=$arbitrated right=$arbitratedRight wrong=$arbitratedWrong abstained=$abstained")
         println("GLYPH confusion ${confusion.entries.joinToString(" ") { "${it.key}:${it.value}" }}")

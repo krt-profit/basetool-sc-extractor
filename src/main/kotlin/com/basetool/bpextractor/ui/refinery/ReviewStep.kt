@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,11 +69,12 @@ import com.basetool.bpextractor.ui.IconGhostButton
 import com.basetool.bpextractor.ui.Krt
 import com.basetool.bpextractor.ui.KrtDataStyle
 import com.basetool.bpextractor.ui.KrtModal
-import com.basetool.bpextractor.ui.KrtShape
+import com.basetool.bpextractor.ui.ControlShape
 import com.basetool.bpextractor.ui.KrtSwitch
 import com.basetool.bpextractor.ui.StatusDot
 import com.basetool.bpextractor.ui.StepScaffold
 import com.basetool.bpextractor.ui.WARN
+import com.basetool.bpextractor.ui.cancelFocus
 import com.basetool.bpextractor.ui.focusRing
 import com.basetool.bpextractor.ui.hudBox
 import com.basetool.bpextractor.ui.i18n.LocalStrings
@@ -125,7 +130,7 @@ fun ReviewStep(state: RefineryUiState) {
                     Text(strings.rfNoFlags, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
                 }
             } else {
-                AlertBox(if (open == 0) Krt.Success else Krt.Warning) {
+                AlertBox(if (open == 0) Krt.SuccessText else Krt.WarningText) {
                     Text(
                         if (open == 0) strings.rfAllWarningsResolved else strings.rfFlaggedWarnings(open),
                         style = MaterialTheme.typography.bodyMedium,
@@ -294,8 +299,8 @@ private fun HeaderCard(
     val strings = LocalStrings.current
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(editing) { onEditingChange(editing) }
-    var text by remember { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
+    val field = rememberTextFieldState()
+    var rejectedText by remember { mutableStateOf<String?>(null) }
     val ok = value != null
     val accent = if (ok) Krt.Success else Krt.Warning
     Row(modifier = modifier.hudBox().height(IntrinsicSize.Min)) {
@@ -305,23 +310,22 @@ private fun HeaderCard(
                 Caption(title, modifier = Modifier.weight(1f))
                 if (!editing) {
                     IconGhostButton("✎", strings.rfEditRow, onClick = {
-                        text = editPrefill
-                        invalid = false
+                        field.setTextAndPlaceCursorAtEnd(editPrefill)
+                        rejectedText = null
                         editing = true
                     })
                 }
             }
             Spacer(Modifier.padding(top = 4.dp))
             if (editing) {
-                val submit = { if (onCommit(text)) editing = false else invalid = true }
+                val submit = {
+                    val text = field.text.toString()
+                    if (onCommit(text)) editing = false else rejectedText = text
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     InlineEditField(
-                        value = text,
-                        onChange = {
-                            text = it
-                            invalid = false
-                        },
-                        isError = invalid,
+                        state = field,
+                        isError = rejectedText == field.text.toString(),
                         modifier = Modifier.weight(1f),
                         onSubmit = submit,
                         onCancel = { editing = false },
@@ -331,7 +335,7 @@ private fun HeaderCard(
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (ok) CheckMark(Krt.SuccessText) else Text(warned(WARN), style = MaterialTheme.typography.bodyMedium, color = Krt.Warning)
+                    if (ok) CheckMark(Krt.SuccessText) else Text(warned(WARN), style = MaterialTheme.typography.bodyMedium, color = Krt.WarningText)
                     Text(
                         value ?: strings.rfMissingValue,
                         style = MaterialTheme.typography.bodyMedium,
@@ -386,11 +390,20 @@ private fun GoodsRow(
     val strings = LocalStrings.current
     val colors = confidenceColors(good.confidence)
     val flagged = good.confidence < 0.90
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .background(if (striped) Krt.TableStripe else Color.Transparent)
+            .hoverable(interaction)
+            .background(
+                when {
+                    hovered -> Krt.TileHover
+                    striped -> Krt.TableStripe
+                    else -> Color.Transparent
+                },
+            )
             .drawBehind { drawLine(Krt.Hairline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -403,11 +416,11 @@ private fun GoodsRow(
                 .padding(start = 9.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DataCell(good.rawMaterialName, 2.4f, Krt.Gray1)
-            DataCell(good.quality?.toString() ?: "—", 1f, Krt.Gray1)
-            DataCell(good.inputQuantity?.toString() ?: "—", 1f, Krt.Gray1)
+            DataCell(good.rawMaterialName, 2.4f, Krt.Strong)
+            DataCell(good.quality?.toString() ?: "—", 1f, Krt.Strong)
+            DataCell(good.inputQuantity?.toString() ?: "—", 1f, Krt.Strong)
             DataCell(good.outputQuantity?.let { "+$it" } ?: "—", 1f, if (good.outputQuantity != null) Krt.SuccessText else Krt.TextMuted)
-            DataCell(if (good.refine) "ON" else "OFF", 0.8f, if (good.refine) Krt.Gray1 else Krt.TextMuted)
+            DataCell(if (good.refine) "ON" else "OFF", 0.8f, if (good.refine) Krt.Strong else Krt.TextMuted)
             Row(modifier = Modifier.weight(1.2f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusDot(colors.dot)
                 Text(
@@ -451,10 +464,14 @@ private fun GoodsEditRow(
     onCancel: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    var name by remember { mutableStateOf(displayed.rawMaterialName) }
-    var quality by remember { mutableStateOf(displayed.quality?.toString() ?: "") }
-    var input by remember { mutableStateOf(displayed.inputQuantity?.toString() ?: "") }
-    var output by remember { mutableStateOf(displayed.outputQuantity?.toString() ?: "") }
+    val nameField = rememberTextFieldState(displayed.rawMaterialName)
+    val name = nameField.text.toString()
+    val qualityField = rememberTextFieldState(displayed.quality?.toString() ?: "")
+    val quality = qualityField.text.toString()
+    val inputField = rememberTextFieldState(displayed.inputQuantity?.toString() ?: "")
+    val input = inputField.text.toString()
+    val outputField = rememberTextFieldState(displayed.outputQuantity?.toString() ?: "")
+    val output = outputField.text.toString()
     var refine by remember { mutableStateOf(displayed.refine) }
 
     val nameOk = name.isNotBlank()
@@ -487,10 +504,10 @@ private fun GoodsEditRow(
                 .padding(start = 9.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EditCell(name, { name = it }, 2.4f, !nameOk, submit, onCancel)
-            EditCell(quality, { quality = it }, 1f, !qualityOk, submit, onCancel)
-            EditCell(input, { input = it }, 1f, !inputOk, submit, onCancel)
-            EditCell(output, { output = it }, 1f, !outputOk, submit, onCancel)
+            EditCell(nameField, 2.4f, !nameOk, submit, onCancel)
+            EditCell(qualityField, 1f, !qualityOk, submit, onCancel)
+            EditCell(inputField, 1f, !inputOk, submit, onCancel)
+            EditCell(outputField, 1f, !outputOk, submit, onCancel)
             Box(Modifier.weight(0.8f)) {
                 KrtSwitch(checked = refine, onCheckedChange = { refine = it }, label = if (refine) "ON" else "OFF")
             }
@@ -511,8 +528,7 @@ private fun GoodsEditRow(
 /** A compact inline table edit field in the data style; Enter commits, Escape cancels. */
 @Composable
 private fun RowScope.EditCell(
-    value: String,
-    onChange: (String) -> Unit,
+    state: TextFieldState,
     weight: Float,
     isError: Boolean,
     onSubmit: () -> Unit,
@@ -520,8 +536,7 @@ private fun RowScope.EditCell(
 ) {
     Box(Modifier.weight(weight).padding(end = 8.dp)) {
         InlineEditField(
-            value = value,
-            onChange = onChange,
+            state = state,
             isError = isError,
             modifier = Modifier.fillMaxWidth(),
             onSubmit = onSubmit,
@@ -530,11 +545,10 @@ private fun RowScope.EditCell(
     }
 }
 
-/** The shared single-line edit primitive: control fill and border, orange when focused, danger when invalid. */
+/** Edits a single value with focus and validation feedback. */
 @Composable
 private fun InlineEditField(
-    value: String,
-    onChange: (String) -> Unit,
+    state: TextFieldState,
     isError: Boolean,
     modifier: Modifier,
     onSubmit: () -> Unit,
@@ -542,22 +556,21 @@ private fun InlineEditField(
 ) {
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        textStyle = KrtDataStyle.copy(color = if (isError) Krt.DangerText else Krt.Gray1),
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = KrtDataStyle.copy(color = if (isError) Krt.DangerText else Krt.Strong),
         cursorBrush = SolidColor(Krt.Orange),
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .background(Krt.Control, KrtShape)
+            .background(Krt.Bar, ControlShape)
             .border(
                 1.dp,
                 when {
-                    isError -> Krt.Danger
+                    isError -> Krt.DangerText
                     focused -> Krt.Orange
                     else -> Krt.ControlBorder
                 },
-                KrtShape,
+                ControlShape,
             )
             .padding(horizontal = 7.dp, vertical = 5.dp)
             .onPreviewKeyEvent { event ->
@@ -590,14 +603,14 @@ private fun ApplyButton(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val fg = Krt.White
+    val fg = Krt.Black
     Row(
         modifier = Modifier
             .semantics { contentDescription = description }
             .heightIn(min = 32.dp)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .focusRing(focused)
-            .background(if (hovered && enabled) Krt.SuccessHover else Krt.Success, KrtShape)
+            .background(if (hovered && enabled) Krt.SuccessHover else Krt.Success, ControlShape)
             .hoverable(interaction, enabled = enabled)
             .clickable(
                 enabled = enabled,
@@ -639,7 +652,7 @@ internal fun UnsavedChangesOverlay(onBack: () -> Unit, onDiscard: () -> Unit) {
         body = { Text(strings.rfUnsavedBody, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1) },
         footer = {
             GhostButton(strings.rfUnsavedDiscard, onClick = onDiscard, tone = ButtonTone.QUIET_DANGER)
-            CtaButton(strings.rfUnsavedBack, onClick = onBack)
+            CtaButton(strings.rfUnsavedBack, modifier = cancelFocus(), onClick = onBack)
         },
     )
 }

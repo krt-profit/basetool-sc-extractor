@@ -1,25 +1,24 @@
 package com.basetool.bpextractor.ui
 
-import java.awt.GraphicsEnvironment
-import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.DataFlavor
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The device code reaches the system clipboard exactly as shown. */
+/** Checks device code transfer without changing the user's clipboard. */
 class CopyToClipboardTest {
 
     @Test
     fun `the code lands on the clipboard verbatim`() {
-        if (GraphicsEnvironment.isHeadless()) return
-        val clipboard = Toolkit.getDefaultToolkit().systemClipboard
-        val before = runCatching { clipboard.getContents(null) }.getOrNull()
-        try {
-            assertTrue(copyToClipboard("WXYZ-1234"))
-            assertEquals("WXYZ-1234", clipboard.getData(DataFlavor.stringFlavor))
-        } finally {
-            if (before != null) runCatching { clipboard.setContents(before, null) }
-        }
+        val clipboard = Clipboard("device-code")
+        assertTrue(copyToClipboard("WXYZ-1234") { clipboard })
+        assertEquals("WXYZ-1234", clipboard.getData(DataFlavor.stringFlavor))
+    }
+
+    @Test
+    fun `an unavailable clipboard does not report a successful copy`() {
+        assertFalse(copyToClipboard("WXYZ-1234") { throw IllegalStateException("Clipboard busy") })
     }
 }

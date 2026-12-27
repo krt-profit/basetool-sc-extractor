@@ -161,10 +161,6 @@ interface Strings {
     val rfCardBullets: List<String>
     val unofficialChip: String
 
-    val deprecationTitle: String
-    val deprecationBody: String
-    val deprecationOpen: String
-
     val updTitle: String
     val updBody: (String, String) -> String
     val updSize: (String) -> String
@@ -248,6 +244,9 @@ interface Strings {
 
     val rfPreflightTitle: String
     val rfPreflightSubtitle: String
+    val rfOcrTitle: String
+    val rfOcrHint: String
+    val rfOcrPrimary: String
     val rfOllamaCardTitle: String
     val rfEndpointLabel: String
     val rfModelLabel: String
@@ -469,18 +468,14 @@ object StringsDe : Strings {
         "Nur Lesezugriff · keine KI nötig",
     )
     override val rfCardTitle = "Refinery"
-    override val rfCardDesc = "Liest Raffinerie-Auftragsdaten aus SETUP-Screenshots per lokalem KI-Modell (Ollama) aus und erzeugt eine RefineryExtract-JSON."
-    override val rfCardInputHint = "Screenshots + Ollama"
+    override val rfCardDesc = "Liest SETUP-Screenshots per OCR und erzeugt eine RefineryExtract-JSON."
+    override val rfCardInputHint = "Screenshots · OCR"
     override val rfCardBullets = listOf(
         "Eingabe: Screenshots (ein Ordner = ein Auftrag)",
         "Ausgabe: RefineryExtract.json",
-        "Läuft lokal über Ollama · kein automatischer Upload",
+        "Lokale OCR · optionale Prüfung über Ollama",
     )
     override val unofficialChip = "Inoffizielles Fan-Tool"
-
-    override val deprecationTitle = "Der Extractor wird nicht mehr weiterentwickelt"
-    override val deprecationBody = "Künftig bietet VerseKit alle Funktionen des Extractors an und synchronisiert deine Daten auch mit dem Basetool. Bitte steig auf VerseKit um — dieser Extractor bekommt keine Updates mehr."
-    override val deprecationOpen = "VerseKit öffnen"
 
     override val updTitle = "Update verfügbar"
     override val updBody: (String, String) -> String = { new, current -> "Version $new ist auf GitHub veröffentlicht — installiert ist v$current." }
@@ -587,7 +582,10 @@ object StringsDe : Strings {
     override val rfRemoveImage = "Bild entfernen"
 
     override val rfPreflightTitle = "Vorprüfung & Setup"
-    override val rfPreflightSubtitle = "Prüft Ollama, das KI-Modell und die Hardware, bevor die Extraktion startet."
+    override val rfPreflightSubtitle = "Die integrierte Texterkennung läuft lokal und braucht weder Ollama noch eine separate GPU."
+    override val rfOcrTitle = "PP-OCRv6 Small · optionale KI-Prüfung"
+    override val rfOcrHint = "Bei unklaren Zeilen kann die App den Bildausschnitt an den gewählten Ollama-Server senden. Sind beide Modelle aktiv, prüft das zweite nur offene Fälle."
+    override val rfOcrPrimary = "Qwen3-VL (8B oder 4B je nach Hardware)"
     override val rfOllamaCardTitle = "Ollama-Laufzeit"
     override val rfEndpointLabel = "Endpoint"
     override val rfModelLabel = "Modell"
@@ -600,8 +598,7 @@ object StringsDe : Strings {
     override val rfVerifyLabel = "Zweitprüfung"
     override val rfVerifyOff = "aus"
     override val rfVerifyOffer: (String, String) -> String = { model, size ->
-        "Optional: Mit „$model\" ($size) liest ein zweites Modell jede Aufnahme gegen und fängt " +
-            "Ziffern-Fehler ab. Kostet etwa 2 s pro Bild."
+        "„$model\" ($size) prüft verbleibende Unklarheiten. Lade es herunter oder deaktiviere die Zweitprüfung."
     }
     override val rfVerifyPullCta = "Zweitprüfung laden"
     override val rfModelUnneeded: (String, String) -> String = { model, size ->
@@ -635,8 +632,8 @@ object StringsDe : Strings {
     override val rfTierCpu = "CPU"
     override val rfTierMin = "MIN 8 GB"
     override val rfTierRecommended = "EMPF 12 GB+"
-    override val rfTierAboveRecommended = "Empfohlene Stufe erreicht — volle Genauigkeit auf der GPU."
-    override val rfTierMinimumInfo = "8-GB-Stufe: kompaktes Fallback-Modell (gleiche validierte Genauigkeit)."
+    override val rfTierAboveRecommended = "Empfohlene GPU-Stufe erreicht."
+    override val rfTierMinimumInfo = "8-GB-Stufe · für Qwen3-VL wird die kompakte Variante empfohlen."
     override val rfTierBelowMinimum = "Unter der Mindeststufe — Fallback wählen:"
     override val rfFallbackLowVram: (String) -> String = { model -> "Low-VRAM-Modell ($model)" }
     override val rfFallbackCpu: (Int) -> String = { eta -> "CPU-Modus — funktioniert, aber langsam (≈ ${eta}s pro Bild)" }
@@ -651,15 +648,15 @@ object StringsDe : Strings {
     override val helpTitle = "Hilfe — Voraussetzungen & Installation"
     override val helpSubtitle = "Was die Bilderkennung braucht und wie du die Software einrichtest."
     override val helpSec1Title = "So funktioniert die Bilderkennung"
-    override val helpSec1Body = "Deine Raffinerie-Screenshots werden von einem lokalen KI-Vision-Modell (VLM) über Ollama ausgewertet. Es läuft komplett auf deinem Rechner — es werden zu keinem Zeitpunkt Bilder hochgeladen."
-    override val helpSec2Title = "Hardware-Voraussetzungen"
-    override val helpSec2Body = "Die App erkennt deine GPU automatisch und wählt die passende Stufe vor. Mehr VRAM = größeres Modell = höhere Genauigkeit und Tempo."
+    override val helpSec1Body = "Die integrierte OCR erkennt Texte und Zahlen mit lokalen neuronalen Netzen. Schalter werden im Bild ausgewertet. Für die zusätzliche Prüfung unsicherer Zeilen kannst du ein oder zwei Sprachmodelle aktivieren."
+    override val helpSec2Title = "Hardware für die optionale KI-Prüfung"
+    override val helpSec2Body = "Für Qwen3-VL wählt die App die Modellgröße anhand des Grafikspeichers. Qwen3.5 benötigt auch als einziges Zusatzmodell ausreichend Speicher."
     override val helpTierRows = listOf(
         listOf("Empfohlen", "≥ 12 GB VRAM", "qwen3-vl:8b", "≈ 4–5 s / Bild"),
         listOf("Minimum", "≥ 8 GB VRAM", "qwen3-vl:4b", "≈ 4 s / Bild"),
         listOf("Darunter", "CPU-Modus", "qwen3-vl:4b", "≈ 30 s / Bild (langsam)"),
     )
-    override val helpSec3Title = "Software installieren (Ollama)"
+    override val helpSec3Title = "Optional · Ollama installieren"
     override val helpStep1Title = "Ollama herunterladen & installieren"
     override val helpStep1Body = "Lade Ollama von der offiziellen Seite und installiere es."
     override val helpStep2Title = "Ollama-Dienst starten"
@@ -667,7 +664,7 @@ object StringsDe : Strings {
     override val helpStep3Title = "Vision-Modell laden"
     override val helpStep3Body = "Lädt das Modell einmalig herunter (~6 GB). Oder einfach die App machen lassen — die Vorprüfung erkennt ein fehlendes Modell und lädt es auf Klick mit Fortschrittsanzeige."
     override val helpInfoTitle = "Kein separates Java/Python nötig"
-    override val helpInfoBody = "Die App bringt ihre Laufzeit mit. Nur Ollama + das Modell sind extern."
+    override val helpInfoBody = "Die App enthält die OCR und ihre Laufzeit. Nur die optionale Prüfung benötigt Ollama."
     override val helpSec4Title = "Tipps für gute Ergebnisse"
     override val helpTips = listOf(
         listOf("Star Citizen vorher schließen", "VLM und Spiel teilen sich GPU/VRAM — bei laufendem SC drohen Ruckler und langsame Extraktion."),
@@ -737,9 +734,10 @@ object StringsDe : Strings {
         when (warning) {
             "UNQUOTED_ORDER" -> "Auftrag ohne Quote (vor GET QUOTE aufgenommen)"
             "SUM_MISMATCH" -> "Sichtbare Mengen übersteigen den TO-REFINE-Gesamtwert"
+            "SCROLL_GAP" -> "Die Materialliste ist unvollständig. Ergänze einen überlappenden Screenshot."
             "IMPLAUSIBLE_CELL" -> "Mindestens eine Zelle ist unplausibel (nicht numerisch)"
             "REFINE_CORRECTED" -> "Refine-Schalter anhand der YIELD-Spalte korrigiert"
-            "VERIFY_CORRECTED" -> "Zweitmodell-Abgleich: Menge per TO-REFINE-Checksumme korrigiert"
+            "VERIFY_CORRECTED" -> "Menge oder Ausbeute nach Zweitprüfung korrigiert — bitte prüfen"
             "VERIFY_MISMATCH" -> "Zweitmodell-Abgleich: Modelle widersprechen sich — markierte Zeilen prüfen"
             "CTA_MISMATCH" -> "Button-Beschriftung widerspricht dem Quote-Status — Kopfzeile prüfen"
             "YIELD_RATIO_OUTLIER" -> "Ausbeute/Menge passt nicht zu den anderen Zeilen dieses Materials — Ziffern prüfen"
@@ -747,6 +745,9 @@ object StringsDe : Strings {
             "CHECKSUM_REPAIRED" -> "QTY-Ziffer automatisch über die TO-REFINE-Summe korrigiert — bitte prüfen"
             "YIELD_REPAIRED" -> "Ausbeute-Ziffer automatisch über die Materialrate korrigiert — bitte prüfen"
             "YIELD_OCR_REPAIRED" -> "Ausbeute-Ziffer per OCR-Abgleich (durch die Materialrate bestätigt) korrigiert — bitte prüfen"
+            "OCR_REVIEW" -> "Unsichere OCR-Lesung – markierte Zeilen und Vollständigkeit prüfen"
+            "OCR_RECHECKED" -> "Wert nach erneuter OCR-Lesung korrigiert — bitte prüfen"
+            "DIGIT_CORRECTED" -> "Ziffer anhand der Zeichenform korrigiert — bitte prüfen"
             "OCR_CORRECTED" -> "Qualität per Mehrheit aus Hauptmodell, Zweitprüfung und OCR korrigiert — bitte prüfen"
             "OCR_CONTESTED" -> "Qualität: Modelle/OCR widersprechen sich ohne Mehrheit — markierte Zeile prüfen"
             "QTY_OCR_CONTESTED" -> "Menge einer Refine-OFF-Zeile: OCR liest sie anders als das Modell — markierte Zeile prüfen"
@@ -1043,18 +1044,14 @@ object StringsEn : Strings {
         "Read-only · no AI required",
     )
     override val rfCardTitle = "Refinery"
-    override val rfCardDesc = "Reads refinery work-order data from SETUP screenshots via a local AI model (Ollama) and produces a RefineryExtract JSON."
-    override val rfCardInputHint = "Screenshots + Ollama"
+    override val rfCardDesc = "Reads SETUP screenshots with OCR and produces a RefineryExtract JSON."
+    override val rfCardInputHint = "Screenshots · OCR"
     override val rfCardBullets = listOf(
         "Input: screenshots (one folder = one order)",
         "Output: RefineryExtract.json",
-        "Runs locally via Ollama · no automatic upload",
+        "Local OCR · optional checks via Ollama",
     )
     override val unofficialChip = "Unofficial fan tool"
-
-    override val deprecationTitle = "The extractor is no longer developed"
-    override val deprecationBody = "From now on VerseKit offers every feature of the extractor and also syncs your data with the basetool. Please switch to VerseKit — this extractor gets no further updates."
-    override val deprecationOpen = "Open VerseKit"
 
     override val updTitle = "Update available"
     override val updBody: (String, String) -> String = { new, current -> "Version $new has been released on GitHub — installed is v$current." }
@@ -1161,7 +1158,10 @@ object StringsEn : Strings {
     override val rfRemoveImage = "Remove image"
 
     override val rfPreflightTitle = "Preflight & setup"
-    override val rfPreflightSubtitle = "Checks Ollama, the AI model and your hardware before the extraction starts."
+    override val rfPreflightSubtitle = "Built-in text recognition runs locally without Ollama or a dedicated GPU."
+    override val rfOcrTitle = "PP-OCRv6 Small · optional AI checks"
+    override val rfOcrHint = "For uncertain rows the app can send the cropped panel to the selected Ollama server. With both models enabled, the second checks unresolved cases only."
+    override val rfOcrPrimary = "Qwen3-VL (8B or 4B depending on hardware)"
     override val rfOllamaCardTitle = "Ollama runtime"
     override val rfEndpointLabel = "Endpoint"
     override val rfModelLabel = "Model"
@@ -1174,8 +1174,7 @@ object StringsEn : Strings {
     override val rfVerifyLabel = "Second check"
     override val rfVerifyOff = "off"
     override val rfVerifyOffer: (String, String) -> String = { model, size ->
-        "Optional: with \"$model\" ($size) a second model reads every capture again and catches " +
-            "digit misreads. Costs about 2 s per image."
+        "\"$model\" ($size) checks unresolved rows. Download it or turn off the second check."
     }
     override val rfVerifyPullCta = "Pull second check"
     override val rfModelUnneeded: (String, String) -> String = { model, size ->
@@ -1209,8 +1208,8 @@ object StringsEn : Strings {
     override val rfTierCpu = "CPU"
     override val rfTierMin = "MIN 8 GB"
     override val rfTierRecommended = "REC 12 GB+"
-    override val rfTierAboveRecommended = "Recommended tier reached — full accuracy on the GPU."
-    override val rfTierMinimumInfo = "8 GB tier: compact fallback model (same validated accuracy)."
+    override val rfTierAboveRecommended = "Recommended GPU tier reached."
+    override val rfTierMinimumInfo = "8 GB tier · the compact version is recommended for Qwen3-VL."
     override val rfTierBelowMinimum = "Below the minimum tier — choose a fallback:"
     override val rfFallbackLowVram: (String) -> String = { model -> "Low-VRAM model ($model)" }
     override val rfFallbackCpu: (Int) -> String = { eta -> "CPU mode — works, but slow (≈ ${eta}s per image)" }
@@ -1225,15 +1224,15 @@ object StringsEn : Strings {
     override val helpTitle = "Help — requirements & installation"
     override val helpSubtitle = "What the image recognition needs and how to set up the software."
     override val helpSec1Title = "How the image recognition works"
-    override val helpSec1Body = "Your refinery screenshots are read by a local AI vision model (VLM) via Ollama. It runs entirely on your machine — images are never uploaded."
-    override val helpSec2Title = "Hardware requirements"
-    override val helpSec2Body = "The app detects your GPU automatically and pre-selects the right tier. More VRAM = larger model = higher accuracy and speed."
+    override val helpSec1Body = "Built-in OCR reads text and numbers using local neural networks. Switches are evaluated from the image. You can enable one or two vision models to check uncertain rows."
+    override val helpSec2Title = "Hardware for optional AI checks"
+    override val helpSec2Body = "The app selects a Qwen3-VL size based on graphics memory. Qwen3.5 also requires sufficient memory when used alone."
     override val helpTierRows = listOf(
         listOf("Recommended", "≥ 12 GB VRAM", "qwen3-vl:8b", "≈ 4–5 s / image"),
         listOf("Minimum", "≥ 8 GB VRAM", "qwen3-vl:4b", "≈ 4 s / image"),
         listOf("Below", "CPU mode", "qwen3-vl:4b", "≈ 30 s / image (slow)"),
     )
-    override val helpSec3Title = "Install the software (Ollama)"
+    override val helpSec3Title = "Optional · install Ollama"
     override val helpStep1Title = "Download & install Ollama"
     override val helpStep1Body = "Download Ollama from the official site and install it."
     override val helpStep2Title = "Start the Ollama service"
@@ -1241,7 +1240,7 @@ object StringsEn : Strings {
     override val helpStep3Title = "Pull the vision model"
     override val helpStep3Body = "Downloads the model once (~6 GB). Or just let the app do it — the preflight detects a missing model and pulls it on click with a progress bar."
     override val helpInfoTitle = "No separate Java/Python needed"
-    override val helpInfoBody = "The app bundles its own runtime. Only Ollama + the model are external."
+    override val helpInfoBody = "The app includes OCR and its runtime. Only optional checks require Ollama."
     override val helpSec4Title = "Tips for good results"
     override val helpTips = listOf(
         listOf("Close Star Citizen first", "The VLM and the game share GPU/VRAM — with SC running you risk stutter and slow extraction."),
@@ -1311,9 +1310,10 @@ object StringsEn : Strings {
         when (warning) {
             "UNQUOTED_ORDER" -> "Un-quoted order (captured before GET QUOTE)"
             "SUM_MISMATCH" -> "Visible quantities exceed the TO REFINE total"
+            "SCROLL_GAP" -> "Part of the material list is missing. Add an overlapping screenshot."
             "IMPLAUSIBLE_CELL" -> "At least one cell is implausible (non-numeric)"
             "REFINE_CORRECTED" -> "Refine toggle corrected from the YIELD column"
-            "VERIFY_CORRECTED" -> "Cross-check: quantity corrected via the TO REFINE checksum"
+            "VERIFY_CORRECTED" -> "Quantity or yield corrected after cross-checking — please verify"
             "VERIFY_MISMATCH" -> "Cross-check: models disagree — review the flagged rows"
             "CTA_MISMATCH" -> "Button label contradicts the quote state — check the header"
             "YIELD_RATIO_OUTLIER" -> "Yield/quantity doesn't fit this material's other rows — check the digits"
@@ -1321,6 +1321,9 @@ object StringsEn : Strings {
             "CHECKSUM_REPAIRED" -> "A QTY digit was auto-corrected from the TO REFINE total — please verify"
             "YIELD_REPAIRED" -> "A yield digit was auto-corrected from the material yield rate — please verify"
             "YIELD_OCR_REPAIRED" -> "A yield digit was corrected via the OCR cross-read (confirmed by the material rate) — please verify"
+            "OCR_REVIEW" -> "Uncertain OCR result – check highlighted rows and completeness"
+            "OCR_RECHECKED" -> "Value corrected after OCR recheck — please verify"
+            "DIGIT_CORRECTED" -> "Digit corrected from its shape — please verify"
             "OCR_CORRECTED" -> "Quality corrected by a majority of main model, second check and OCR — please verify"
             "OCR_CONTESTED" -> "Quality: models/OCR disagree with no majority — review the flagged row"
             "QTY_OCR_CONTESTED" -> "A refine-OFF row's quantity: OCR reads it differently than the model — review the flagged row"

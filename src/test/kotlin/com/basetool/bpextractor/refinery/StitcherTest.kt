@@ -32,6 +32,24 @@ class StitcherTest {
     ) = PanelRead(method, quoted, inManifest, toRefine, totalCost, processingTime, if (quoted) "CONFIRM" else "GET QUOTE", rows)
 
     @Test
+    fun `two exact neighbours anchor a clipped inert row across conflicting quantity reads`() {
+        val iron = row("IRON", "350", "160", "75")
+        val lead = row("LEAD", "610", "215", "95")
+        val tin = row("TIN", "580", "230", "100")
+        val inert = row("INERT MATERIALS", "0", "684", "0", "OFF")
+        val clipped = row("NERT MATERIALS", "8", "884", "8", "OFF")
+        val top = ImageRead("top", panel(listOf(iron, lead, tin, inert)))
+        val lower = ImageRead("low", panel(listOf(iron, lead.copy(qty = "295"), tin, clipped, row("END", "331", "25"))))
+        val joined = Stitcher.stitch(listOf(top, lower))
+        assertEquals(5, joined.rows.size)
+        assertEquals("INERT MATERIALS", joined.rows[3].name)
+        assertEquals("884", joined.rows[3].qty)
+        assertTrue(joined.rows[3].contested)
+        val isolated = listOf(ImageRead("one", panel(listOf(inert))), ImageRead("two", panel(listOf(clipped))))
+        assertEquals(2, Stitcher.stitch(isolated).rows.size)
+    }
+
+    @Test
     fun `chains two scrolled captures by their overlap and keeps on-screen order`() {
         val top = ImageRead(
             "b_lower.png",

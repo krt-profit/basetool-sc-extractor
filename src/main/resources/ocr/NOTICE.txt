@@ -16,9 +16,8 @@ PaddlePaddle authors and published on Hugging Face:
 The dictionary is the `PostProcess.character_dict` list of that repository's
 inference.yml, one entry per line; the ONNX export carries no `character` metadata.
 
-They are used by the refinery extractor as a classical-OCR cross-reader (a decorrelated
-second opinion on the numeric cells the VLM mis-reads — see TextDetector.kt / DigitOcr.kt /
-PanelOcr.kt).
+These models provide local text detection and recognition for the refinery extractor.
+See TextDetector.kt, DigitOcr.kt, PanelOcr.kt and SetupOcr.kt.
 
 License: Apache License 2.0
   - PaddleOCR / PaddlePaddle Authors — https://github.com/PaddlePaddle/PaddleOCR

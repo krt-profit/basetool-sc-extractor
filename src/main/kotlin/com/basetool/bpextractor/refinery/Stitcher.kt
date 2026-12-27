@@ -1,5 +1,7 @@
 package com.basetool.bpextractor.refinery
 
+import java.awt.image.BufferedImage
+
 /** One screenshot's parsed panel, tagged with the image it came from. */
 data class ImageRead(val imageName: String, val panel: PanelRead)
 
@@ -36,6 +38,8 @@ data class StitchResult(
     val rows: List<StitchedRow>,
     /** The bottom CTA label (`CONFIRM` / `GET QUOTE`), quoted reads preferred — validation input. */
     val cta: String? = null,
+    /** The scrollbar positions leave a section of the materials list uncovered. */
+    val scrollGap: Boolean = false,
 )
 
 /**
@@ -201,7 +205,7 @@ object Stitcher {
         val contested: MutableList<Boolean>,
     )
 
-    fun stitch(reads: List<ImageRead>): StitchResult {
+    fun stitch(reads: List<ImageRead>, panels: Map<String, BufferedImage> = emptyMap()): StitchResult {
         require(reads.isNotEmpty()) { "stitch() needs at least one read" }
 
         val quotedReads = reads.filter { it.panel.quoted }
@@ -287,7 +291,8 @@ object Stitcher {
                 )
             }
         }
-        return StitchResult(method, anyQuoted, inManifest, toRefine, totalCost, processingTime, rows, cta)
+        val scrollGap = ScrollCoverage.hasGap(reads, panels, disjoint = fragments.size > 1)
+        return StitchResult(method, anyQuoted, inManifest, toRefine, totalCost, processingTime, rows, cta, scrollGap)
     }
 
     /**
@@ -333,18 +338,38 @@ object Stitcher {
         }
     }
 
+    private const val MIN_INERT_ANCHORS = 2
+
+    private fun inertBoundary(row: PanelRow): Boolean =
+        row.refine == "OFF" && (row.quality == "0" || row.quality == "8") &&
+            (row.yield_ == "0" || row.yield_ == "8") && Validation.isInertRow(row.name)
+
     /** Longest k such that the last k rows of [a] match the first k of [b]. */
     private fun overlap(a: Fragment, b: Fragment, loose: Boolean = false): Int {
         val max = minOf(a.rows.size, b.rows.size)
         for (k in max downTo 1) {
-            var match = true
-            for (i in 0 until k) {
-                if (!sameRow(a.rows[a.rows.size - k + i], b.rows[i], loose)) {
-                    match = false
-                    break
+            var inertConflict = false
+            val matches = (0 until k).all { i ->
+                val left = a.rows[a.rows.size - k + i]
+                val right = b.rows[i]
+                when {
+                    sameRow(left, right, loose) -> true
+                    !loose || inertConflict || i != 0 && i != k - 1 -> false
+                    !inertBoundary(left) || !inertBoundary(right) || !numericSeamMatch(left.qty, right.qty) -> false
+                    else -> {
+                        inertConflict = true
+                        true
+                    }
                 }
             }
-            if (match) return k
+            if (!matches) continue
+            if (!inertConflict) return k
+            val anchors = (0 until k).mapNotNull { i ->
+                val left = a.rows[a.rows.size - k + i]
+                if (left.quality == null || left.qty == null || !sameRow(left, b.rows[i])) null
+                else left.quality to left.qty
+            }
+            if (anchors.distinct().size >= MIN_INERT_ANCHORS) return k
         }
         return 0
     }

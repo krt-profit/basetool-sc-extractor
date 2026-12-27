@@ -176,7 +176,7 @@ class CngDpopKeyStore(private val providers: List<String> = listOf(PLATFORM_PROV
                 Nc.freeObject.invokeExact(key) as Int
                 DpopKey(CngSigner(provider, name, publicKey), name)
             } catch (t: Throwable) {
-                runCatching { Nc.freeObject.invokeExact(key) as Int }
+                runCatching { Nc.freeObject.invokeExact(key) as Int }.exceptionOrNull()?.let(t::addSuppressed)
                 throw t
             }
         }

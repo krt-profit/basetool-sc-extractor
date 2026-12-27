@@ -11,6 +11,7 @@ import com.basetool.bpextractor.net.auth.FakeDpopKeyStore
 import com.basetool.bpextractor.net.auth.LoginReason
 import com.basetool.bpextractor.net.auth.NoPersistentKeyException
 import com.basetool.bpextractor.net.auth.StoredCredential
+import com.basetool.bpextractor.net.exchangeFixture
 import com.basetool.bpextractor.ui.i18n.StringsDe
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -47,6 +48,7 @@ class SendControllerTest {
     private val keys = FakeDpopKeyStore()
     private var browsed = 0
     private var serviceDocuments = 0
+    private var serviceRefusal: String? = null
 
     private val baseScope = DeviceGrantClient.BASE_SCOPES.joinToString(" ")
 
@@ -67,6 +69,10 @@ class SendControllerTest {
         }
         server.createContext("/exchange/v1") { ex ->
             serviceDocuments++
+            serviceRefusal?.let { code ->
+                respond(ex, 403, """{"status":403,"code":"$code"}""")
+                return@createContext
+            }
             respond(
                 ex,
                 200,
@@ -192,11 +198,30 @@ class SendControllerTest {
         val (store, name) = stored()
         val controller = controller(store)
 
-        runBlocking { controller.request(this, SendKind.REFINERY, """{"schemaVersion":1}""", "de", "Windows-PC") }
+        val body = exchangeFixture("refinery-draft", "one-order")
+        runBlocking { controller.request(this, SendKind.REFINERY, body, "de", "Windows-PC") }
+        assertEquals(body, seen.single().body)
 
         assertEquals(SendState.Done("https://app/rf?handoff=R1"), controller.state)
         assertEquals(listOf("/exchange/v1/me/drafts/refinery-orders"), seen.map { it.path })
         assertEquals(name, StoredCredential.decode(assertNotNull(store.stored))?.dpopKeyName)
+        assertEquals(0, browsed)
+    }
+
+    @Test
+    fun `a terms refusal at discovery prevents either draft from leaving the client`() {
+        serviceRefusal = Codes.TERMS_NOT_ACCEPTED
+        for (kind in SendKind.entries) {
+            val (store, _) = stored()
+            val controller = controller(store)
+            runBlocking { controller.request(this, kind, "{}", "de", "Windows-PC") }
+
+            val error = controller.state as SendState.Error
+            assertEquals(Codes.TERMS_NOT_ACCEPTED, error.code)
+            assertEquals(StringsDe.send.errorTermsNotAccepted, sendErrorText(StringsDe.send, error))
+        }
+        assertEquals(SendKind.entries.size, serviceDocuments)
+        assertTrue(seen.isEmpty())
         assertEquals(0, browsed)
     }
 

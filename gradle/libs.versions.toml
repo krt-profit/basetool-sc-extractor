@@ -1,0 +1,35 @@
+[versions]
+kotlin = "2.5.0"
+compose = "1.13.0"
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+compose = { id = "org.jetbrains.compose", version.ref = "compose" }
+
+[libraries]
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose" }
+compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.13.0" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version = "1.11.0" }
+onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version = "1.32.0" }
+json-schema-validator = { module = "com.networknt:json-schema-validator", version = "3.0.9" }
+
+android-annotation = { module = "androidx.annotation:annotation", version = "1.11.0" }
+android-collection = { module = "androidx.collection:collection", version = "1.7.0" }
+android-runtime = { module = "androidx.compose.runtime:runtime", version = "1.13.1" }
+android-lifecycle = { module = "androidx.lifecycle:lifecycle-runtime", version = "2.11.1" }
+android-navigation = { module = "androidx.navigationevent:navigationevent-compose", version = "1.2.0" }
+jetbrains-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
+jetbrains-lifecycle = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.0" }
+jetbrains-savedstate = { module = "org.jetbrains.androidx.savedstate:savedstate-compose", version = "1.4.0" }
+atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version = "0.33.0" }
+datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version = "0.9.1" }
+jbr = { module = "org.jetbrains.runtime:jbr-api", version = "1.12.0" }
+jspecify = { module = "org.jspecify:jspecify", version = "1.0.1" }
+snakeyaml = { module = "org.snakeyaml:snakeyaml-engine", version = "3.2" }
+jackson-bom = { module = "tools.jackson:jackson-bom", version = "3.3.1" }
+junit-bom = { module = "org.junit:junit-bom", version = "6.1.3" }

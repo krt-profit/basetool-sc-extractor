@@ -2,11 +2,11 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 $wixRequiredMajor = 7
-$wixBootstrapVersion = "7.0.0"
-$wixBootstrapSha512 = "4GbdoDWjm0QmBLyJ8PPiknXomjI5vHat4H27AB6NNGzFpbEhN9Xw0kiPQokZ3zH8F1RcjvDSn8yGDXwKxlW8Tg=="
+$wixBootstrapVersion = "7.0.1"
+$wixBootstrapSha512 = "nHKhfUNeDGQvK6bXhCSklSb810PMLQS9HgU9Hsri3RLWP6piAceVd0kON3Vmd/Wo199/VJjmS/mWAY6+F7N9cA=="
 $wixExtensionSha512 = @{
-    'WixToolset.Util.wixext' = "JHl/qbyJsyzQbNUd4Jz30IHFUZHn48GfLEkRnfRZieeEp2DnAknVDvCLQgnV/mO8QaCH7ibUXtJ4/BGSDjsZ9A=="
-    'WixToolset.UI.wixext'   = "prwMDQ+gIhtnH6jZVP3LDYnTnQFbJRo1WIJlTNx1ioc7lgUf1Q+uU2aOfS23f8TctuiDWAgVVJoU6aqh5KuG2g=="
+    'WixToolset.Util.wixext' = "Gq2EvDGtOmXKOtXCMPdO6QEArsmG8oTuJlIaXSR/kihSVYskTMQZCyurjLlu79xmHYPvyesAJOIhFWEsE8keZA=="
+    'WixToolset.UI.wixext'   = "XGGDlBpN1/B2VjuBZLfU3vyyh91sDG+42pam0SKjSTckrghP6G1sZDOQmtah1Po8bT+Y3v4GAwEJQ+M75RNtNw=="
 }
 $wixToolDir = Join-Path $PSScriptRoot 'tools\wix'
 $userExtRoot = Join-Path $env:USERPROFILE '.wix\extensions'

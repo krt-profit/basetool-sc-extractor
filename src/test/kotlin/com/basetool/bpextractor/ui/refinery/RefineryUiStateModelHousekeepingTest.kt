@@ -68,6 +68,8 @@ class RefineryUiStateModelHousekeepingTest {
         try {
             runBlocking {
                 withContext(scope.coroutineContext) {
+                    state.usePrimary = true
+                    state.useSecondary = tier == HardwareTier.RECOMMENDED
                     state.decision = Preflight.decide(if (tier == HardwareTier.RECOMMENDED) 16L shl 30 else 8L shl 30)
                     state.recheckOllama(scope)
                 }
@@ -206,7 +208,7 @@ class RefineryUiStateModelHousekeepingTest {
     }
 
     @Test
-    fun `the start-up check offers the update without running the preflight`() {
+    fun `OCR starts without probes and opting in queries only the selected reader`() {
         val executor = Executors.newSingleThreadExecutor()
         val scope = CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())
         val probes = java.util.concurrent.atomic.AtomicInteger()
@@ -220,10 +222,23 @@ class RefineryUiStateModelHousekeepingTest {
         )
         try {
             runBlocking {
-                withContext(scope.coroutineContext) { state.checkModelUpdates(scope) }
-                await(scope) { state.updatableModels.size == 2 }
-                withContext(scope.coroutineContext) { state.runPreflight(scope) }
-                await(scope) { probes.get() == 2 && state.ollamaStatus == OllamaStatus.Ready }
+                withContext(scope.coroutineContext) {
+                    state.runPreflight(scope)
+                    assertTrue(state.preflightReady)
+                    assertEquals(0, probes.get())
+                    assertNull(state.verifyModel)
+                    state.chooseAssistance(scope, primary = false, secondary = true)
+                }
+                await(scope) { state.updatableModels.size == 1 }
+                withContext(scope.coroutineContext) {
+                    assertEquals(1, probes.get())
+                    assertEquals(Preflight.MODEL_VERIFY, state.updatableModels.single().model)
+                    assertEquals(Preflight.MODEL_VERIFY, state.selectedModel)
+                    assertNull(state.verifyModel)
+                    state.chooseAssistance(scope, primary = false, secondary = false)
+                    assertTrue(state.preflightReady)
+                    assertTrue(state.updatableModels.isEmpty())
+                }
             }
         } finally {
             scope.cancel()
@@ -232,7 +247,7 @@ class RefineryUiStateModelHousekeepingTest {
     }
 
     @Test
-    fun `no start-up offer without Ollama`() {
+    fun `an unavailable optional reader never blocks switching back to OCR`() {
         val executor = Executors.newSingleThreadExecutor()
         val scope = CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())
         val state = RefineryUiState(
@@ -246,9 +261,13 @@ class RefineryUiStateModelHousekeepingTest {
         )
         try {
             runBlocking {
-                withContext(scope.coroutineContext) { state.checkModelUpdates(scope) }
+                withContext(scope.coroutineContext) { state.chooseAssistance(scope, primary = true, secondary = false) }
                 await(scope) { state.ollamaStatus is OllamaStatus.Unreachable }
-                withContext(scope.coroutineContext) { assertTrue(state.updatableModels.isEmpty()) }
+                withContext(scope.coroutineContext) {
+                    assertTrue(state.updatableModels.isEmpty())
+                    state.chooseAssistance(scope, primary = false, secondary = false)
+                    assertTrue(state.preflightReady)
+                }
             }
         } finally {
             scope.cancel()

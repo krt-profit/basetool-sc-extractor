@@ -25,9 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -65,7 +68,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.basetool.bpextractor.ui.i18n.LocalStrings
@@ -243,7 +245,7 @@ private val DRIVE_ONLY = Regex("[A-Za-z]:")
 
 /** `file:` URI -> filesystem path; tolerates UNC authorities and unencoded characters. */
 private fun fileUriToPath(uri: String): String {
-    runCatching { return File(URI(uri)).path }
+    runCatching { File(URI(uri)).path }.getOrNull()?.let { return it }
     val body = uri.substring("file:".length)
     val decoded = runCatching { URLDecoder.decode(body.replace("+", "%2B"), Charsets.UTF_8) }.getOrDefault(body)
     return when {
@@ -309,20 +311,23 @@ fun FilePickerDialog(
 ) {
     val strings = LocalStrings.current
     var currentDir by remember { mutableStateOf(initialDirectory(initialPath, mode)) }
-    var fileName by remember {
-        mutableStateOf(if (mode == PickerMode.SAVE_FILE) initialFileName(initialPath, "blueprints.$extension") else "")
-    }
+    val fileNameState = rememberTextFieldState(
+        if (mode == PickerMode.SAVE_FILE) initialFileName(initialPath, "blueprints.$extension") else "",
+    )
+    val fileName = fileNameState.text.toString()
     var listing by remember { mutableStateOf<Listing?>(null) }
     var selected by remember { mutableStateOf<File?>(null) }
     var sortKey by remember { mutableStateOf(PickerSortKey.NAME) }
     var sortAscending by remember { mutableStateOf(true) }
-    var query by remember { mutableStateOf("") }
+    val filter = rememberTextFieldState()
+    val query = filter.text.toString()
     var newFolderOpen by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf(false) }
     var reloadTick by remember { mutableStateOf(0) }
     var pathEditing by remember { mutableStateOf(false) }
-    var pathFieldValue by remember { mutableStateOf(TextFieldValue("")) }
-    var pathError by remember { mutableStateOf(false) }
+    val path = rememberTextFieldState()
+    var rejectedPath by remember { mutableStateOf<String?>(null) }
+    val pathError = rejectedPath == path.text.toString()
     var pathResolving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -334,15 +339,18 @@ fun FilePickerDialog(
     fun navigateTo(dir: File?) {
         currentDir = dir
         selected = null
-        query = ""
+        filter.setTextAndPlaceCursorAtEnd("")
         createError = false
         newFolderOpen = false
-        pathError = false
+        rejectedPath = null
     }
 
     fun startPathEdit(initial: String = currentDir?.absolutePath ?: "") {
-        pathFieldValue = TextFieldValue(initial, selection = TextRange(0, initial.length))
-        pathError = false
+        path.edit {
+            replace(0, length, initial)
+            selection = TextRange(0, initial.length)
+        }
+        rejectedPath = null
         pathEditing = true
     }
 
@@ -353,10 +361,10 @@ fun FilePickerDialog(
             val resolved = withContext(Dispatchers.IO) { resolveTypedPath(text, mode, currentDir) }
             pathResolving = false
             if (resolved == null) {
-                pathError = true
+                rejectedPath = text
             } else {
                 navigateTo(resolved.dir)
-                resolved.fileName?.let { fileName = it }
+                resolved.fileName?.let(fileNameState::setTextAndPlaceCursorAtEnd)
                 pathEditing = false
             }
         }
@@ -445,15 +453,8 @@ fun FilePickerDialog(
                 .widthIn(max = 880.dp)
                 .heightIn(max = 620.dp)
                 .fillMaxSize()
-                .bloom(Krt.Orange, 20.dp, 0.2f)
-                .background(Krt.Panel, KrtShape)
-                .border(1.dp, Krt.Hairline, KrtShape)
-                .clip(KrtShape)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Krt.Orange, size = Size(size.width, 3.dp.toPx()))
-                    drawHudBrackets(Krt.Orange, 13.dp)
-                }
+                .bloom(Krt.Orange, 20.dp, 0.2f, BoxRadius)
+                .hudBox()
                 .clickable(interactionSource = swallow, indication = null, onClick = {}),
         ) {
             Row(
@@ -464,9 +465,9 @@ fun FilePickerDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    title.uppercase(),
+                    title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Krt.White,
+                    color = Krt.Gray1,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -486,16 +487,12 @@ fun FilePickerDialog(
                 PickerSquareButton("↑", strings.pickerParentFolder, enabled = currentDir != null, onClick = ::goUp)
                 if (pathEditing) {
                     PathEditField(
-                        value = pathFieldValue,
-                        onValueChange = {
-                            pathFieldValue = it
-                            pathError = false
-                        },
+                        state = path,
                         error = pathError,
                         onCommit = ::commitTypedPath,
                         onCancel = {
                             pathEditing = false
-                            pathError = false
+                            rejectedPath = null
                         },
                         modifier = Modifier.weight(1f),
                     )
@@ -509,13 +506,12 @@ fun FilePickerDialog(
                 }
                 PickerSquareButton("✕", strings.pickerClearPath) { startPathEdit(initial = "") }
                 FilterField(
-                    value = query,
-                    onValueChange = { query = it },
+                    state = filter,
                     placeholder = strings.pickerFilter,
                     onCommitPath = { text ->
                         resolveTypedPath(text, mode)?.let { resolved ->
                             navigateTo(resolved.dir)
-                            resolved.fileName?.let { fileName = it }
+                            resolved.fileName?.let(fileNameState::setTextAndPlaceCursorAtEnd)
                             true
                         } ?: false
                     },
@@ -617,18 +613,19 @@ fun FilePickerDialog(
                                     CenteredNote(if (query.isBlank()) strings.pickerEmpty else strings.pickerNoMatch)
                                 } else {
                                     LazyColumn(Modifier.fillMaxSize()) {
-                                        items(view, key = { it.file.path }) { entry ->
+                                        itemsIndexed(view, key = { _, entry -> entry.file.path }) { index, entry ->
                                             val dimmed = mode == PickerMode.FOLDER && !entry.isDirectory
                                             PickerRow(
                                                 entry = entry,
                                                 strings = strings,
                                                 selected = selected?.path == entry.file.path,
+                                                striped = index % 2 == 1,
                                                 dimmed = dimmed,
                                                 onSelect = {
                                                     if (!dimmed) {
                                                         selected = entry.file
                                                         if (mode == PickerMode.SAVE_FILE && !entry.isDirectory) {
-                                                            fileName = entry.file.name
+                                                            fileNameState.setTextAndPlaceCursorAtEnd(entry.file.name)
                                                         }
                                                     }
                                                 },
@@ -636,7 +633,7 @@ fun FilePickerDialog(
                                                     when {
                                                         entry.isDirectory -> navigateTo(entry.file)
                                                         mode == PickerMode.SAVE_FILE -> {
-                                                            fileName = entry.file.name
+                                                            fileNameState.setTextAndPlaceCursorAtEnd(entry.file.name)
                                                             confirm()
                                                         }
                                                         else -> {}
@@ -676,29 +673,28 @@ fun FilePickerDialog(
                 if (mode == PickerMode.SAVE_FILE) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            strings.pickerFileName.uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Krt.Gray1,
+                            strings.pickerFileName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Krt.TextMuted,
                         )
                         val borderColor = when {
-                            !nameValid -> Krt.Danger
-                            fileExists -> Krt.Warning
+                            !nameValid -> Krt.DangerText
+                            fileExists -> Krt.WarningText
                             else -> Krt.ControlBorder
                         }
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(40.dp)
-                                .background(Krt.Control, KrtShape)
-                                .border(1.dp, borderColor, KrtShape)
+                                .background(Krt.Bar, ControlShape)
+                                .border(1.dp, borderColor, ControlShape)
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BasicTextField(
-                                value = fileName,
-                                onValueChange = { fileName = it },
-                                singleLine = true,
-                                textStyle = KrtDataStyle.copy(color = Krt.White),
+                                state = fileNameState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                textStyle = KrtDataStyle.copy(color = Krt.Strong),
                                 cursorBrush = SolidColor(Krt.Orange),
                                 modifier = Modifier.weight(1f),
                             )
@@ -707,7 +703,7 @@ fun FilePickerDialog(
                     }
                     if (fileExists && nameValid) {
                         Spacer(Modifier.height(6.dp))
-                        Text(warned(WARN + " " + strings.pickerOverwrite), style = MaterialTheme.typography.bodySmall, color = Krt.Warning)
+                        Text(warned(WARN + " " + strings.pickerOverwrite), style = MaterialTheme.typography.bodySmall, color = Krt.WarningText)
                     }
                     if (!nameValid) {
                         Spacer(Modifier.height(6.dp))
@@ -723,7 +719,7 @@ fun FilePickerDialog(
                         Text(
                             targetPath ?: strings.pickerComputer,
                             style = KrtDataStyle,
-                            color = Krt.White,
+                            color = Krt.Strong,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -770,8 +766,8 @@ private fun PickerSquareButton(
             .size(32.dp)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .focusRing(focused)
-            .background(if (active) Krt.Orange.copy(alpha = 0.07f) else Krt.Control, KrtShape)
-            .border(1.dp, if (active) Krt.Orange else Krt.ControlBorder, KrtShape)
+            .background(if (active) Krt.ControlHover else Krt.Control, ControlShape)
+            .border(1.dp, Krt.ControlBorder, ControlShape)
             .hoverable(interaction, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default),
@@ -780,10 +776,7 @@ private fun PickerSquareButton(
         Text(
             glyph,
             style = MaterialTheme.typography.labelLarge,
-            color = when {
-                active -> Krt.OrangeHover
-                else -> Krt.Gray1
-            },
+            color = if (active) Krt.White else Krt.Gray1,
         )
     }
 }
@@ -807,9 +800,9 @@ private fun Breadcrumb(
     Row(
         modifier = modifier
             .height(32.dp)
-            .clip(KrtShape)
-            .background(Krt.Control)
-            .border(1.dp, if (hovered) Krt.Orange else Krt.ControlBorder, KrtShape)
+            .clip(ControlShape)
+            .background(Krt.Bar)
+            .border(1.dp, if (hovered) Krt.Orange else Krt.ControlBorder, ControlShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onEdit)
             .horizontalScroll(rememberScrollState())
@@ -825,15 +818,12 @@ private fun Breadcrumb(
 }
 
 /**
- * The breadcrumb's edit mode: a controlled path field ([value] is hoisted so the toolbar's clear
- * button can empty it). Enter resolves and navigates (async — see commitTypedPath), Esc or losing
- * focus reverts to the breadcrumb. While [error] is set the border turns red and the input stays
- * for correction; any edit clears the error at the call site.
+ * Edits the breadcrumb path until Enter commits or Escape or focus loss cancels.
+ * A rejected path stays editable with an error border.
  */
 @Composable
 private fun PathEditField(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
+    state: TextFieldState,
     error: Boolean,
     onCommit: (String) -> Unit,
     onCancel: () -> Unit,
@@ -846,20 +836,19 @@ private fun PathEditField(
     Row(
         modifier = modifier
             .height(32.dp)
-            .background(Krt.Control, KrtShape)
-            .border(1.dp, if (error) Krt.Danger else Krt.Orange, KrtShape)
+            .background(Krt.Bar, ControlShape)
+            .border(1.dp, if (error) Krt.DangerText else Krt.Orange, ControlShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
-            if (value.text.isEmpty()) {
+            if (state.text.isEmpty()) {
                 Text(strings.pickerPathPlaceholder, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
             }
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = KrtDataStyle.copy(color = Krt.White),
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = KrtDataStyle.copy(color = Krt.Strong),
                 cursorBrush = SolidColor(Krt.Orange),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -871,7 +860,7 @@ private fun PathEditField(
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key) {
                             Key.Enter, Key.NumPadEnter -> {
-                                onCommit(value.text)
+                                onCommit(state.text.toString())
                                 true
                             }
                             Key.Escape -> {
@@ -910,8 +899,7 @@ private fun CrumbButton(label: String, active: Boolean, onClick: () -> Unit) {
 /** The compact type-to-filter field; Enter with a pasted path navigates there instead. */
 @Composable
 private fun FilterField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     placeholder: String,
     onCommitPath: (String) -> Boolean,
 ) {
@@ -921,26 +909,25 @@ private fun FilterField(
             .width(180.dp)
             .height(32.dp)
             .onFocusChanged { filterFocused = it.hasFocus }
-            .background(Krt.Control, KrtShape)
-            .border(1.dp, if (filterFocused) Krt.Orange else Krt.ControlBorder, KrtShape)
+            .background(Krt.Bar, ControlShape)
+            .border(1.dp, if (filterFocused) Krt.Orange else Krt.ControlBorder, ControlShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) {
+            if (state.text.isEmpty()) {
                 Text(placeholder, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
             }
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.White),
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.Strong),
                 cursorBrush = SolidColor(Krt.Orange),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onPreviewKeyEvent { e ->
                         if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-                            onCommitPath(value)
+                            onCommitPath(state.text.toString())
                         } else {
                             false
                         }
@@ -1047,6 +1034,7 @@ private fun PickerRow(
     entry: PickerEntry,
     strings: Strings,
     selected: Boolean,
+    striped: Boolean,
     dimmed: Boolean,
     onSelect: () -> Unit,
     onActivate: () -> Unit,
@@ -1060,7 +1048,8 @@ private fun PickerRow(
             .background(
                 when {
                     selected -> Krt.ControlSelected
-                    hovered && !dimmed -> Krt.Control
+                    hovered && !dimmed -> Krt.TileHover
+                    striped -> Krt.TableStripe
                     else -> Color.Transparent
                 },
             )
@@ -1178,7 +1167,11 @@ private fun EntryIcon(entry: PickerEntry, alpha: Float) {
 @Composable
 private fun NewFolderRow(onCreate: (String) -> Unit, onCancel: () -> Unit, error: Boolean) {
     val strings = LocalStrings.current
-    var name by remember { mutableStateOf(strings.pickerNewFolder) }
+    val name = rememberTextFieldState(strings.pickerNewFolder)
+    fun createFolder() {
+        name.text.toString().takeIf { it.isNotBlank() }?.let(onCreate)
+    }
+
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(
@@ -1191,22 +1184,21 @@ private fun NewFolderRow(onCreate: (String) -> Unit, onCancel: () -> Unit, error
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         BasicTextField(
-            value = name,
-            onValueChange = { name = it },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.White),
+            state = name,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = MaterialTheme.typography.bodySmall.copy(color = Krt.Strong),
             cursorBrush = SolidColor(Krt.Orange),
             modifier = Modifier
                 .weight(1f)
-                .background(Krt.Control, KrtShape)
-                .border(1.dp, Krt.Orange, KrtShape)
+                .background(Krt.Bar, ControlShape)
+                .border(1.dp, Krt.Orange, ControlShape)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
                 .focusRequester(focus)
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (e.key) {
                         Key.Enter, Key.NumPadEnter -> {
-                            if (name.isNotBlank()) onCreate(name)
+                            createFolder()
                             true
                         }
                         Key.Escape -> {
@@ -1221,7 +1213,7 @@ private fun NewFolderRow(onCreate: (String) -> Unit, onCancel: () -> Unit, error
             Text(warned(WARN + " " + strings.pickerCreateFailed), style = MaterialTheme.typography.bodySmall, color = Krt.DangerText)
         }
         GhostButton(strings.cancel, onClick = onCancel, compact = true)
-        GhostButton(strings.pickerCreate, onClick = { if (name.isNotBlank()) onCreate(name) }, tone = ButtonTone.OUTLINE, compact = true)
+        GhostButton(strings.pickerCreate, onClick = ::createFolder, tone = ButtonTone.OUTLINE, compact = true)
     }
 }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.basetool.bpextractor.ui.i18n.Lang
 import com.basetool.bpextractor.ui.i18n.LocalStrings
@@ -79,32 +82,35 @@ fun CommandStrip(
             CmdTab(strings.tabStart, tab == MainTab.START) { onTab(MainTab.START) }
             CmdTab(strings.tabBlueprints, tab == MainTab.BLUEPRINTS) { onTab(MainTab.BLUEPRINTS) }
             CmdTab(strings.tabRefinery, tab == MainTab.REFINERY) { onTab(MainTab.REFINERY) }
-            Spacer(Modifier.weight(1f))
             if (stepLabels != null) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(end = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    stepLabels.forEachIndexed { i, label ->
-                        val state = when {
-                            i < stepIndex -> StepState.DONE
-                            i == stepIndex -> StepState.ACTIVE
-                            else -> StepState.TODO
-                        }
-                        StepPill(
-                            number = i + 1,
-                            label = label,
-                            state = state,
-                            enabled = i <= maxReached && state != StepState.ACTIVE,
-                            onClick = { onStep(i) },
-                        )
-                        if (i < stepLabels.lastIndex) {
-                            Box(
-                                Modifier
-                                    .width(14.dp)
-                                    .height(2.dp)
-                                    .background(if (i < stepIndex) Krt.Success else Krt.Hairline),
+                BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    val compact = maxWidth < 640.dp
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(end = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        stepLabels.forEachIndexed { i, label ->
+                            val state = when {
+                                i < stepIndex -> StepState.DONE
+                                i == stepIndex -> StepState.ACTIVE
+                                else -> StepState.TODO
+                            }
+                            StepPill(
+                                number = i + 1,
+                                label = label,
+                                compact = compact,
+                                state = state,
+                                enabled = i <= maxReached && state != StepState.ACTIVE,
+                                onClick = { onStep(i) },
                             )
+                            if (i < stepLabels.lastIndex) {
+                                Box(
+                                    Modifier
+                                        .width(14.dp)
+                                        .height(2.dp)
+                                        .background(if (i < stepIndex) Krt.Success else Krt.Hairline),
+                                )
+                            }
                         }
                     }
                 }
@@ -114,17 +120,14 @@ fun CommandStrip(
     }
 }
 
-/**
- * One tab of the [CommandStrip] (`.tab-nav .tab`): bold UPPERCASE label filling the band height; the
- * active tab is white with a 3 dp orange underline, inactive tabs are muted and turn Grau 1 on hover.
- */
+/** Marks the active tab with an orange underline. */
 @Composable
 private fun CmdTab(label: String, active: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
     val fg = when {
-        active -> Krt.White
+        active -> Krt.Strong
         hovered || focused -> Krt.Gray1
         else -> Krt.TextMuted
     }
@@ -159,6 +162,7 @@ private fun CmdTab(label: String, active: Boolean, onClick: () -> Unit) {
 private fun StepPill(
     number: Int,
     label: String,
+    compact: Boolean,
     state: StepState,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -174,6 +178,7 @@ private fun StepPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .then(if (compact) Modifier.semantics { contentDescription = label } else Modifier)
             .focusRing(focused, offset = (-2).dp)
             .hoverable(interaction, enabled = enabled)
             .clickable(enabled = enabled, interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
@@ -184,8 +189,8 @@ private fun StepPill(
             modifier = Modifier
                 .size(22.dp)
                 .then(if (state == StepState.ACTIVE) Modifier.bloom(Krt.Orange, 5.dp, 0.3f) else Modifier)
-                .background(fill, KrtShape)
-                .border(1.dp, frame, KrtShape),
+                .background(fill, InnerShape)
+                .border(1.dp, frame, InnerShape),
             contentAlignment = Alignment.Center,
         ) {
             if (state == StepState.DONE) {
@@ -194,16 +199,18 @@ private fun StepPill(
                 Text("$number", style = MaterialTheme.typography.labelMedium, color = numberColor)
             }
         }
-        Spacer(Modifier.width(7.dp))
-        Text(
-            label.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = when {
-                hovered && enabled -> Krt.OrangeHover
-                state == StepState.ACTIVE -> Krt.Orange
-                state == StepState.DONE -> Krt.Gray1
-                else -> Krt.TextMuted
-            },
-        )
+        if (!compact) {
+            Spacer(Modifier.width(7.dp))
+            Text(
+                label.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    hovered && enabled -> Krt.OrangeHover
+                    state == StepState.ACTIVE -> Krt.Orange
+                    state == StepState.DONE -> Krt.Gray1
+                    else -> Krt.TextMuted
+                },
+            )
+        }
     }
 }

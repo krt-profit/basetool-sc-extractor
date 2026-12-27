@@ -12,8 +12,8 @@ JSON files for the basetool. Two workflows behind a Top-Tabs launcher
 
 - **Blueprints** — reads `Game.log` files and exports **which blueprints a player
   received** (the original tool, behaviour unchanged).
-- **Refinery** — reads refinery work-order SETUP screenshots via a **local VLM**
-  (Ollama) and emits the frozen `RefineryExtract` JSON contract (epic
+- **Refinery** — reads refinery work-order SETUP screenshots with **built-in OCR**
+  and optional local Ollama checks and emits the frozen `RefineryExtract` JSON contract (epic
   krt-profit/basetool#439, Phase 3 = #436; model/prompt/strategy decisions in
   `docs/refinery-extractor/PHASE0_FINDINGS.md`).
 
@@ -22,12 +22,8 @@ is operated entirely through the GUI.
 
 **Scope discipline:** exactly these two workflows. Mission data and other log analysis
 stay out of scope — for blueprints, capture every detail the log carries; for refinery,
-read the SETUP panel only (PROCESSING is deferred). Inference always runs locally via
-the user's Ollama; never add a cloud-inference path.
-
-**End of life:** the project is deprecated and the repository archived. VerseKit
-(`https://versekit.xharig.com/`) takes over both workflows and the Basetool sync; the start
-screen's `DeprecationBanner` points members there.
+read the SETUP panel only (PROCESSING is deferred). Inference runs locally with bundled OCR
+and optional user-selected Ollama models; never add a cloud-inference path.
 
 ## Commands
 
@@ -73,10 +69,19 @@ about whether the pipeline got better. Put each candidate in a folder (`det.onnx
 optional `dict.txt` and `det.properties`) and add `PROMPT_SMOKE_OCR_CANDIDATES=<folder of those>`
 to the `PromptSmokeTest` run: `OcrCandidateEval` validates every candidate against the *same* VLM
 reads and reports what the cross-reader changed, flagged and mis-read. Run it with and without
-`PROMPT_SMOKE_VERIFY_MODEL` — without it the lower tiers' 2-vote fusion turns every OCR
-disagreement into a review flag. The criterion is cells rescued or flagged on the corpus, settled
+`PROMPT_SMOKE_VERIFY_MODEL`. On the lower tiers, an unresolved quality split between the two
+readers raises a review flag. The criterion is cells rescued or flagged on the corpus, settled
 against the pixels, never a model card (issue #55; the round that moved to PP-OCRv6 small is in
 `docs/refinery-extractor/PHASE0_FINDINGS.md`).
+
+Use an independently reviewed copy of the expected file for accuracy checks. `GlyphTopologyEval`
+also challenges `DigitEvidence` with artificial zero/eight substitutions on cells that match
+known values. Review each disagreement in the source image. Keep feature reports private.
+For disputed quoted rows, compare the verifier line in the smoke report with the OCR row
+and the other batches of the same material. Repeat the run with `PROMPT_SMOKE_VERIFY_MODEL`
+unset. Check `OCR_RECHECKED` rows against the actual pixels, including quantities in partial
+orders and disabled rows with a visible `--` yield. Check scroll warnings separately because the
+golden JSON records visible rows, header totals and locations only.
 
 A change to **`GlyphTopology`** (the hole-counting 0/6/8/9 reader behind the repair veto,
 `GLYPH_VETOED`) is measured with `GlyphTopologyEval`: every OCR cell whose number is a golden value
@@ -121,16 +126,13 @@ private (guardrail 1a) and live outside the repo; ask for their path.
    Pasted/dropped refinery images without a picked folder follow this rule via a session
    temp dir (`ImageIntake.tempFolder()`) that a shutdown hook removes — reuse that pattern
    for anything similar.
-3. **JDK 27 must drive both compile and the bundled runtime.** `kotlin.jvmToolchain(27)`
+3. **JDK 27 must drive both compile and the bundled runtime.** `kotlin.jvmToolchain(jdkVersion)`
    handles compile; `compose.desktop.application.javaHome` is *separately*
    pinned to the JDK 27 toolchain. If you drop the `javaHome` pin, jpackage builds the
    bundled runtime from the Gradle daemon's JDK (often 21 or 25) and the shipped app crashes
    at launch with `UnsupportedClassVersionError`. Keep both in lockstep.
-   **The bytecode targets 26, one below the toolchain**: Kotlin 2.4.21, the newest stable
-   Kotlin, emits at most JVM target 26, so `compilerOptions.jvmTarget` is `JVM_26` and every
-   `JavaCompile` has `options.release = 26` (Gradle refuses mismatched Java/Kotlin targets).
-   JDK 27 runs that bytecode natively. Raise both to the toolchain once a stable Kotlin
-   offers `JVM_27`. JDK 27 is an STS release (owner decision 2026-10-22: always the newest
+   Kotlin and Java infer their JVM 27 bytecode target from the shared toolchain.
+   JDK 27 is an STS release (owner decision 2026-10-22: always the newest
    stable JDK); locally it is Temurin 27 under `%USERPROFILE%\.jdks\temurin-27`, which
    Gradle's toolchain detection finds.
 4. **Only OFL-licensed fonts in the repo.** The brand display face (Ethnocentric) is
@@ -517,23 +519,17 @@ rule as the main repository's ADR-0214 (`basetool/docs/adr/0214-code-carries-no-
 
 ## UI / design
 
-- Follows the **KRT design system**, `krt-profit/design-system` (`README.md` and `tokens.css`
-  there are binding; a local copy is the `das-kartell-design` Claude skill, gitignored under
-  `.claude/`). The tokens are mirrored by name in `ui/Theme.kt` (`Krt.*`): house orange
-  `#E77E23`, the gray surface ladder canvas `#0F0F0F` → panel `#282C30` → bar `#1A1D21`,
-  **Lato-only typography** (headlines Lato Bold UPPERCASE with 0.05em tracking, body Lato
-  Light), the **4 dp radius** (`KrtShape`) on controls and surfaces, diagonal HUD corner
-  brackets, and the orange edge bloom (`Modifier.bloom`) instead of soft shadows. The
-  honeycomb background is gone from the system and from here — the canvas is flat.
-- **Control and text rules from the system:** every non-CTA control has the control fill and
-  the Grau-2 border (`Krt.Control` / `Krt.ControlBorder`, ≥ 3:1); `Krt.Hairline` is decoration
-  only, never a control border. Muted text is `Krt.TextMuted`, never the border gray; status
-  text uses the text tints (`DangerText`, `SuccessText`, `InfoText`). A selection (segment,
-  tier, sidebar entry) is tint + orange frame + underline, never a filled orange block. Every
-  second table row takes `Krt.TableStripe` (`--table-stripe-bg`), and a tile set into a panel
-  takes the bar fill (or the canvas inset), never the panel fill it sits on. Draw
-  ticks with `CheckMark` and pass any text with `⚠` through `warned(…)`, which sets it in Segoe UI Symbol —
-  the plain `✔`/`⚠` glyphs render as coloured emoji on Windows, variation selector or not.
+- Follow **DAS KARTELL Design 3.0** in [`krt-profit/design-system`](https://github.com/krt-profit/design-system)
+  (`README.md` and `tokens.css`). Mirror the tokens in `ui/Theme.kt`. Use Lato Bold in sentence
+  case for headings and `BoxTitle` for uppercase section titles with an orange mark.
+- Use `hudBox` on the canvas, `Krt.Tile` inside a panel and `Krt.Bar` for inset inputs.
+  The radii are 10 dp for boxes, 8 dp for tiles, 6 dp for controls and 4 dp for inner
+  elements. `ui/Surfaces.kt` owns the frames and notice stripes.
+- Use `Krt.ControlBorder` for controls and `Krt.Hairline` for decorative frames.
+  Selected segments have tint, a frame and an underline. Tables use `Krt.TableStripe`
+  on alternate rows. Status chips and notice stripes use the status text colours.
+  Use `CheckMark` for ticks and pass text with `⚠` through `warned(…)` to select
+  Segoe UI Symbol and avoid coloured emoji on Windows.
 - **Visual check: `UiGalleryTest`.** With `UI_GALLERY_OUT=<folder outside the repo>` it renders
   every screen, sub-step, modal and state (DE, EN and the 640×520 floor, plus hover and focus
   walks) to PNGs from synthetic fixtures; `UI_GALLERY_ONLY=<name prefixes>` narrows it. Look
@@ -577,7 +573,7 @@ rule as the main repository's ADR-0214 (`basetool/docs/adr/0214-code-carries-no-
   bootstraps a local dotnet-tool WiX under `tools\wix` on bare machines. It changes
   nothing on the system — keep building the MSI via the script, not
   `gradlew packageMsi`.
-- **The WiX bootstrap is checksum-pinned** (`$wixBootstrapSha512`): `wix.7.0.0.nupkg`
+- **The WiX bootstrap is checksum-pinned** (`$wixBootstrapSha512`): `wix.7.0.1.nupkg`
   must match the nuget.org catalog's `packageHash` (SHA-512, base64) before `wix.exe`
   runs, and a download that mismatches is refused. `tools\wix` is **never reused** — it is
   deleted and installed afresh on every run, because the pin covers the `.nupkg` but not
@@ -640,14 +636,11 @@ rule as the main repository's ADR-0214 (`basetool/docs/adr/0214-code-carries-no-
   Compose resolves from Maven Central, and `dependencies --configuration runtimeClasspath` and
   `buildEnvironment` were byte-identical before and after. Only add a dev repository scoped
   with `content { includeGroupByRegex(...) }`, and only for a pre-release you actually need.
-- **Two Compose artifacts are pinned to explicit coordinates**, because their `compose.*` DSL
-  accessors are deprecated: `org.jetbrains.compose.material3:material3` (stable since the
-  alpha-only days the deprecated `compose.material3` accessor was kept for) and
-  `org.jetbrains.compose.components:components-resources` (was `compose.components.resources`).
-  Bump BOTH whenever the `org.jetbrains.compose` plugin moves — components-resources tracks the
-  plugin version 1:1, while material3's stable line lags it (plugin 1.12.2 ↔ material3 1.9.0), so
-  they are not interchangeable. Check the resolved version with
-  `gradlew dependencies --configuration runtimeClasspath` rather than assuming.
+- **Gradle versions live in `gradle/libs.versions.toml`.** The Kotlin plugins share one
+  version. The Compose plugin, UI, Foundation, Material 3 and resources share another.
+  Let Compose select Skiko. Compose 1.13.0 needs `MainUIDispatcher_awtKt` from Skiko 0.156.1.
+  Check the resolved graph with `gradlew dependencies --configuration runtimeClasspath` and
+  launch the packaged app to verify binary compatibility.
 - **Bundled drawables go through the Compose resources library:** images/SVGs live in
   `src/main/composeResources/drawable/` (lowercase filenames) and are loaded via the generated
   `Res` (`com.basetool.bpextractor.resources`) + `painterResource`, NOT the deprecated

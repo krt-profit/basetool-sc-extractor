@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -39,6 +40,7 @@ import com.basetool.bpextractor.model.BlueprintScan
 import com.basetool.bpextractor.model.LogAccount
 import com.basetool.bpextractor.net.PendingAdd
 import com.basetool.bpextractor.net.SyncReport
+import com.basetool.bpextractor.net.auth.FakeCredentialStore
 import com.basetool.bpextractor.net.auth.LoginReason
 import com.basetool.bpextractor.refinery.ExtractWarning
 import com.basetool.bpextractor.refinery.GpuInfo
@@ -172,7 +174,8 @@ class UiGalleryTest {
     @Composable
     private fun StartFrame(update: UpdateUiState = UpdateUiState.Hidden, lang: Lang = Lang.DE, models: RefineryUiState? = null) {
         AppFrame(MainTab.START, lang) {
-            StartScreen(update, {}, {}, {}) {
+            val account = remember { AccountController(FakeCredentialStore("fixture")) }
+            StartScreen(update, {}, {}, {}, account) {
                 if (models != null) ModelUpdateBanner(models, idle, {}, Modifier.padding(bottom = 14.dp))
             }
         }
@@ -324,11 +327,10 @@ class UiGalleryTest {
             }
         }
         list += Shot("22-account-disconnect") {
-            val account = AccountController().also {
-                it.connected = true
-                it.confirming = true
+            val account = remember {
+                AccountController(FakeCredentialStore("fixture")).apply { requestDisconnect() }
             }
-            AppFrame(MainTab.START, overlay = { AccountDisconnectOverlay(account, idle) }) { StartScreen(UpdateUiState.Hidden, {}, {}, {}) }
+            AppFrame(MainTab.START) { StartScreen(UpdateUiState.Hidden, {}, {}, {}, account) }
         }
 
         list += Shot("30-picker-folder") {
@@ -413,6 +415,9 @@ class UiGalleryTest {
 
         list += Shot("44-rf-review") { RefineryFrame(f.rfReview()) }
         list += Shot("44-rf-review-en", lang = Lang.EN) { RefineryFrame(f.rfReview(), Lang.EN) }
+        val ocrWarnings = setOf(ExtractWarning.SCROLL_GAP, ExtractWarning.DIGIT_CORRECTED)
+        list += Shot("44-rf-review-ocr", 640, 520) { RefineryFrame(f.rfReview(ocrWarnings)) }
+        list += Shot("44-rf-review-ocr-en", lang = Lang.EN) { RefineryFrame(f.rfReview(ocrWarnings), Lang.EN) }
         list += Shot("44-rf-review-clean") { RefineryFrame(f.rfReview(warnings = emptySet())) }
         list += Shot("44-rf-review-small", 640, 520) { RefineryFrame(f.rfReview()) }
         list += Shot("44-rf-review-edit-row", interact = { it.click(1130f, 448f) }) { RefineryFrame(f.rfReview()) }
@@ -482,10 +487,10 @@ class UiGalleryTest {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.width(260.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AlertBox(Krt.Success) { Text("Erfolg", color = Krt.Gray1) }
-                        AlertBox(Krt.Warning) { Text("Warnung", color = Krt.Gray1) }
-                        AlertBox(Krt.Danger) { Text("Fehler", color = Krt.Gray1) }
-                        AlertBox(Krt.Info) { Text("Info", color = Krt.Gray1) }
+                        AlertBox(Krt.SuccessText) { Text("Erfolg", color = Krt.Gray1) }
+                        AlertBox(Krt.WarningText) { Text("Warnung", color = Krt.Gray1) }
+                        AlertBox(Krt.DangerText) { Text("Fehler", color = Krt.Gray1) }
+                        AlertBox(Krt.InfoText) { Text("Info", color = Krt.Gray1) }
                     }
                     Column(Modifier.width(260.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         KrtProgressBar(0.62f)
@@ -597,6 +602,8 @@ class UiGalleryTest {
             images: Boolean = false,
             noneSelected: Boolean = false,
         ): RefineryUiState = RefineryUiState().also { s ->
+            s.usePrimary = true
+            s.useSecondary = true
             s.runPreflight(CoroutineScope(Job().apply { cancel() }))
             s.ollamaStatus = status
             if (tier != null) {

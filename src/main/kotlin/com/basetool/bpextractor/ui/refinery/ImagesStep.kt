@@ -44,7 +44,7 @@ import com.basetool.bpextractor.ui.GhostButton
 import com.basetool.bpextractor.ui.IconGhostButton
 import com.basetool.bpextractor.ui.Krt
 import com.basetool.bpextractor.ui.KrtCheckbox
-import com.basetool.bpextractor.ui.KrtShape
+import com.basetool.bpextractor.ui.TileShape
 import com.basetool.bpextractor.ui.KrtSpinner
 import com.basetool.bpextractor.ui.KrtSwitch
 import com.basetool.bpextractor.ui.KrtTextField
@@ -185,11 +185,11 @@ private fun ImagesStepContent(
         }
         Spacer(Modifier.height(12.dp))
 
-        AlertBox(Krt.Warning) {
+        AlertBox(Krt.WarningText) {
             Text(
-                strings.rfCaptureAberrationTitle.uppercase(),
+                strings.rfCaptureAberrationTitle,
                 style = MaterialTheme.typography.labelMedium,
-                color = Krt.Warning,
+                color = Krt.WarningText,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -199,9 +199,9 @@ private fun ImagesStepContent(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                strings.rfCaptureFramingTitle.uppercase(),
+                strings.rfCaptureFramingTitle,
                 style = MaterialTheme.typography.labelMedium,
-                color = Krt.Warning,
+                color = Krt.WarningText,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -215,7 +215,7 @@ private fun ImagesStepContent(
                 Text(
                     warned("$WARN ${strings.rfLowResNote(lowRes)}"),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Krt.Warning,
+                    color = Krt.WarningText,
                 )
             }
         }
@@ -235,7 +235,7 @@ private fun ImagesStepContent(
             if (resolutions.isNotEmpty()) {
                 KrtChip("${strings.rfStatResolution}: ${resolutions.joinToString(" · ")}")
             }
-            KrtChip("${strings.rfStatModel}: ${state.selectedModel}")
+            KrtChip("${strings.rfStatModel}: ${state.recognitionLabel}")
         }
         Spacer(Modifier.height(12.dp))
 
@@ -300,8 +300,8 @@ private fun ImageTile(image: RefineryImage, onToggle: () -> Unit, onRemove: () -
             modifier = Modifier
                 .fillMaxWidth()
                 .height(110.dp)
-                .clip(KrtShape)
-                .background(Krt.Canvas)
+                .clip(TileShape)
+                .background(Krt.Bar)
                 .clickable(onClick = onToggle)
                 .alpha(if (image.selected) 1f else 0.35f),
             contentAlignment = Alignment.Center,

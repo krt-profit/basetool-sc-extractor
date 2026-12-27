@@ -110,7 +110,7 @@ fun SectionHead(
         Column(Modifier.weight(1f).padding(start = 18.dp, top = 10.dp, bottom = 10.dp)) {
             Text(overline.uppercase(), style = MaterialTheme.typography.labelMedium, color = Krt.TextMuted)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Krt.Orange)
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = Krt.Gray1)
                 if (subtitle != null) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted, maxLines = 1)
                 }
