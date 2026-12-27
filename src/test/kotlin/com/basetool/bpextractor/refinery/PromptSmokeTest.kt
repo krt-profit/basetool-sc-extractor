@@ -111,6 +111,10 @@ class PromptSmokeTest {
                         "  VERIFY ($verifyName) comparable=${crossCheck.comparable} " +
                             "corrected=${crossCheck.corrected} contested=${crossCheck.contested}",
                     )
+                    for (index in crossCheck.contested) {
+                        val row = crossCheck.secondaryRows[index]
+                        report.appendLine("    verifier[$index] quality=${row.quality} qty=${row.qty} yield=${row.yield_}")
+                    }
                     if (!crossCheck.comparable) {
                         report.appendLine("    primary rows=${stitched.rows.size}, secondary rows=${secondStitch.rows.size}:")
                         secondStitch.rows.forEach { r ->
