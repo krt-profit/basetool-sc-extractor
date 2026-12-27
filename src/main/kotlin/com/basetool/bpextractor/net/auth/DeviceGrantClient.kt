@@ -110,8 +110,7 @@ class DeviceGrantClient(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val deviceEndpoint = "$issuer/protocol/openid-connect/auth/device"
-    private val tokenEndpoint = "$issuer/protocol/openid-connect/token"
+    private val endpoints by lazy { IssuerEndpoints.discover(issuer, http) }
 
     /**
      * This authorization server's clock, learned from its `Date` headers. Keycloak's `iat` window is
@@ -145,7 +144,7 @@ class DeviceGrantClient(
                 "scope" to scopes.sorted().joinToString(" "),
             )
         val request =
-            HttpRequest.newBuilder(URI.create(deviceEndpoint))
+            HttpRequest.newBuilder(URI.create(endpoints.device))
                 .timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("Accept", "application/json")
@@ -287,14 +286,14 @@ class DeviceGrantClient(
                 "client_id" to clientId,
             )
         try {
-            postForm("$issuer/protocol/openid-connect/revoke", form, dpopKey)
+            postForm(endpoints.revoke, form, dpopKey)
         } catch (_: Exception) {
         }
     }
 
     /** [postForm] against the token endpoint — the one URL all three grant calls share. */
     private fun postToToken(form: String, dpopKey: DpopKey?): HttpResponse<String> =
-        postForm(tokenEndpoint, form, dpopKey)
+        postForm(endpoints.token, form, dpopKey)
 
     /**
      * POSTs a form-encoded body, carrying a fresh DPoP proof when [dpopKey] is given. Retries exactly

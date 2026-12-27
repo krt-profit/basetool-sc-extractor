@@ -227,6 +227,11 @@ interface Strings {
     val bpToastDoneBody: (Int) -> String
     val bpStatusError: (String) -> String
     val bpToastErrorTitle: String
+    val settingsError: String
+    val settingsRead: String
+    val settingsCorrupt: String
+    val settingsWrite: String
+    val localGateway: (String) -> String
     val unknownError: String
     val bpShowInFolder: String
     val bpOpenJson: String
@@ -248,6 +253,7 @@ interface Strings {
     val rfOcrHint: String
     val rfOcrPrimary: String
     val rfOllamaCardTitle: String
+    val rfLocalOnly: String
     val rfEndpointLabel: String
     val rfModelLabel: String
     val rfChecking: String
@@ -563,6 +569,11 @@ object StringsDe : Strings {
     override val bpToastDoneBody: (Int) -> String = { count -> "$count Blueprint(s) gespeichert." }
     override val bpStatusError: (String) -> String = { msg -> "Fehler: $msg" }
     override val bpToastErrorTitle = "Fehler"
+    override val settingsError = "Einstellungen"
+    override val settingsRead = "Die Einstellungen lassen sich nicht lesen. Die App verwendet die Standardwerte."
+    override val settingsCorrupt = "Die Einstellungen sind beschädigt. Eine Sicherung liegt neben config.json. Bitte prüfe die Standardwerte und die Synchronisierung."
+    override val settingsWrite = "Die Einstellungen konnten nicht gespeichert werden. Prüfe den freien Speicherplatz und die Schreibrechte."
+    override val localGateway: (String) -> String = { "Lokales Ziel für Senden und Synchronisieren: $it" }
     override val unknownError = "Unbekannter Fehler"
     override val bpShowInFolder = "Im Ordner anzeigen"
     override val bpOpenJson = "JSON öffnen"
@@ -584,9 +595,10 @@ object StringsDe : Strings {
     override val rfPreflightTitle = "Vorprüfung & Setup"
     override val rfPreflightSubtitle = "Die integrierte Texterkennung läuft lokal und braucht weder Ollama noch eine separate GPU."
     override val rfOcrTitle = "PP-OCRv6 Small · optionale KI-Prüfung"
-    override val rfOcrHint = "Bei unklaren Zeilen kann die App den Bildausschnitt an den gewählten Ollama-Server senden. Sind beide Modelle aktiv, prüft das zweite nur offene Fälle."
+    override val rfOcrHint = "Bei unklaren Zeilen kann die App den Bildausschnitt an Ollama auf diesem PC senden. Sind beide Modelle aktiv, prüft das zweite nur offene Fälle."
     override val rfOcrPrimary = "Qwen3-VL (8B oder 4B je nach Hardware)"
     override val rfOllamaCardTitle = "Ollama-Laufzeit"
+    override val rfLocalOnly = "Nur lokale Adressen sind erlaubt. Beispiel: http://localhost:11434"
     override val rfEndpointLabel = "Endpoint"
     override val rfModelLabel = "Modell"
     override val rfChecking = "Prüfe…"
@@ -1139,6 +1151,11 @@ object StringsEn : Strings {
     override val bpToastDoneBody: (Int) -> String = { count -> "$count blueprint(s) saved." }
     override val bpStatusError: (String) -> String = { msg -> "Error: $msg" }
     override val bpToastErrorTitle = "Error"
+    override val settingsError = "Settings"
+    override val settingsRead = "Settings could not be read. The app is using defaults."
+    override val settingsCorrupt = "Settings were damaged. A backup is stored next to config.json. Please review the defaults and sync settings."
+    override val settingsWrite = "Settings could not be saved. Check free disk space and write permissions."
+    override val localGateway: (String) -> String = { "Local destination for sending and syncing: $it" }
     override val unknownError = "Unknown error"
     override val bpShowInFolder = "Show in folder"
     override val bpOpenJson = "Open JSON"
@@ -1160,9 +1177,10 @@ object StringsEn : Strings {
     override val rfPreflightTitle = "Preflight & setup"
     override val rfPreflightSubtitle = "Built-in text recognition runs locally without Ollama or a dedicated GPU."
     override val rfOcrTitle = "PP-OCRv6 Small · optional AI checks"
-    override val rfOcrHint = "For uncertain rows the app can send the cropped panel to the selected Ollama server. With both models enabled, the second checks unresolved cases only."
+    override val rfOcrHint = "For uncertain rows the app can send the cropped panel to Ollama on this PC. With both models enabled, the second checks unresolved cases only."
     override val rfOcrPrimary = "Qwen3-VL (8B or 4B depending on hardware)"
     override val rfOllamaCardTitle = "Ollama runtime"
+    override val rfLocalOnly = "Only local addresses are allowed. Example: http://localhost:11434"
     override val rfEndpointLabel = "Endpoint"
     override val rfModelLabel = "Model"
     override val rfChecking = "Checking…"

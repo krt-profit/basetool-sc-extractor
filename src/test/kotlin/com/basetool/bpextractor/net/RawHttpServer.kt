@@ -44,7 +44,9 @@ class RawHttpServer(private val handler: (attempt: Int, request: Request) -> Str
 
     private val server = ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))
 
-    /** Every request received, in arrival order. */
+    val discoveryRequests = CopyOnWriteArrayList<Request>()
+
+    /** Application requests in arrival order, excluding issuer discovery. */
     val received = CopyOnWriteArrayList<Request>()
 
     /** Where to point a client. `localhost`, because the clients refuse a non-loopback plain-HTTP URL. */
@@ -56,9 +58,15 @@ class RawHttpServer(private val handler: (attempt: Int, request: Request) -> Str
                 while (!server.isClosed) {
                     server.accept().use { client ->
                         val request = readRequest(client.getInputStream())
-                        received += request
+                        val reply = if (request.target == "/.well-known/openid-configuration") {
+                            discoveryRequests += request
+                            response("404 Not Found", "{}")
+                        } else {
+                            received += request
+                            handler(received.size, request)
+                        }
                         client.getOutputStream().apply {
-                            write(handler(received.size, request).toByteArray())
+                            write(reply.toByteArray())
                             flush()
                         }
                     }

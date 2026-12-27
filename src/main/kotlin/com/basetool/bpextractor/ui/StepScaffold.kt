@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -91,6 +91,7 @@ fun StepScaffold(
  * The slim per-step header inside workflows: an orange accent edge, an uppercase overline, the title
  * with an optional subtitle, and an optional [right] slot for badges or actions.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SectionHead(
     overline: String,
@@ -101,18 +102,19 @@ fun SectionHead(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .background(Brush.horizontalGradient(listOf(Krt.Panel, Color.Transparent)))
-            .drawBehind { drawLine(Krt.Hairline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
+            .drawBehind {
+                drawRect(Krt.Orange, size = Size(4.dp.toPx(), size.height))
+                drawLine(Krt.Hairline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(Krt.Orange))
-        Column(Modifier.weight(1f).padding(start = 18.dp, top = 10.dp, bottom = 10.dp)) {
+        Column(Modifier.weight(1f).padding(start = 22.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
             Text(overline.uppercase(), style = MaterialTheme.typography.labelMedium, color = Krt.TextMuted)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(itemVerticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineMedium, color = Krt.Gray1)
                 if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted, maxLines = 1)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Krt.TextMuted)
                 }
             }
         }

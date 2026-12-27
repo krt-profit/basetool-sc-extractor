@@ -185,58 +185,10 @@ private fun ImagesStepContent(
         }
         Spacer(Modifier.height(12.dp))
 
-        AlertBox(Krt.WarningText) {
-            Text(
-                strings.rfCaptureAberrationTitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = Krt.WarningText,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                strings.rfCaptureAberrationHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = Krt.Gray1,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                strings.rfCaptureFramingTitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = Krt.WarningText,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                strings.rfCaptureFramingHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = Krt.Gray1,
-            )
-            val lowRes = state.images.count { it.lowResolution }
-            if (lowRes > 0) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    warned("$WARN ${strings.rfLowResNote(lowRes)}"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Krt.WarningText,
-                )
-            }
-        }
+        CaptureAdvice(state.images.count { it.lowResolution })
         Spacer(Modifier.height(12.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KrtChip("${strings.rfStatImages}: ${state.images.size}")
-            val selectedCount = state.selectedImages.size
-            if (state.images.isNotEmpty()) {
-                KrtChip(
-                    "${strings.rfStatSelected}: $selectedCount",
-                    tone = if (selectedCount == 0) ChipTone.WARNING else ChipTone.NEUTRAL,
-                )
-            }
-            KrtChip("${strings.rfStatOrder}: 1")
-            val resolutions = state.images.map { "${it.width}×${it.height}" }.distinct()
-            if (resolutions.isNotEmpty()) {
-                KrtChip("${strings.rfStatResolution}: ${resolutions.joinToString(" · ")}")
-            }
-            KrtChip("${strings.rfStatModel}: ${state.recognitionLabel}")
-        }
+        CaptureStats(state)
         Spacer(Modifier.height(12.dp))
 
         when {
@@ -289,6 +241,65 @@ private fun ImagesStepContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CaptureAdvice(lowRes: Int) {
+    val strings = LocalStrings.current
+    AlertBox(Krt.WarningText) {
+        Text(
+            strings.rfCaptureAberrationTitle,
+            style = MaterialTheme.typography.labelMedium,
+            color = Krt.WarningText,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            strings.rfCaptureAberrationHint,
+            style = MaterialTheme.typography.bodySmall,
+            color = Krt.Gray1,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            strings.rfCaptureFramingTitle,
+            style = MaterialTheme.typography.labelMedium,
+            color = Krt.WarningText,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            strings.rfCaptureFramingHint,
+            style = MaterialTheme.typography.bodySmall,
+            color = Krt.Gray1,
+        )
+        if (lowRes > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                warned("$WARN ${strings.rfLowResNote(lowRes)}"),
+                style = MaterialTheme.typography.bodySmall,
+                color = Krt.WarningText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CaptureStats(state: RefineryUiState) {
+    val strings = LocalStrings.current
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        KrtChip("${strings.rfStatImages}: ${state.images.size}")
+        val selectedCount = state.selectedImages.size
+        if (state.images.isNotEmpty()) {
+            KrtChip(
+                "${strings.rfStatSelected}: $selectedCount",
+                tone = if (selectedCount == 0) ChipTone.WARNING else ChipTone.NEUTRAL,
+            )
+        }
+        KrtChip("${strings.rfStatOrder}: 1")
+        val resolutions = state.images.map { "${it.width}×${it.height}" }.distinct()
+        if (resolutions.isNotEmpty()) {
+            KrtChip("${strings.rfStatResolution}: ${resolutions.joinToString(" · ")}")
+        }
+        KrtChip("${strings.rfStatModel}: ${state.recognitionLabel}")
     }
 }
 

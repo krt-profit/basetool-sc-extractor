@@ -126,11 +126,11 @@ class RefineryPipeline(
             val box = if (precropped) null else located ?: Locate.fallbackPanel(input.image)
             listener.onLog(
                 when {
-                    precropped -> "· Locate — $name: pre-cropped panel, skipping"
-                    located != null -> "· Locate — $name: panel at ${box!!.x},${box.y} ${box.width}×${box.height}"
+                    box == null -> "· Locate — $name: pre-cropped panel, skipping"
+                    located != null -> "· Locate — $name: panel at ${box.x},${box.y} ${box.width}×${box.height}"
                     else ->
                         "⚠ Locate — $name: colour anchors found nothing, using the fixed fallback " +
-                            "geometry ${box!!.x},${box.y} ${box.width}×${box.height} — verify the crop"
+                            "geometry ${box.x},${box.y} ${box.width}×${box.height} — verify the crop"
                 },
             )
 
@@ -206,7 +206,7 @@ class RefineryPipeline(
         var stitched = Stitcher.stitch(reads, panels)
         val crossCheck = if (reader != null && verifyModel != null) {
             unload(model, listener)
-            runVerifyPass(verifyQueue, stitched, listener)
+            runVerifyPass(verifyQueue, stitched, listener, verifyModel)
         } else {
             null
         }
@@ -259,8 +259,9 @@ class RefineryPipeline(
         queue: List<Pair<String, String>>,
         stitched: StitchResult,
         listener: PipelineListener,
+        verifyModel: String,
     ): CrossModelVerify.Outcome? {
-        val verifier = PanelReader(requireNotNull(ollama), verifyModel!!, numGpu, germanClient)
+        val verifier = PanelReader(requireNotNull(ollama), verifyModel, numGpu, germanClient)
         return try {
             val secondReads = mutableListOf<ImageRead>()
             queue.forEachIndexed { i, (name, b64) ->

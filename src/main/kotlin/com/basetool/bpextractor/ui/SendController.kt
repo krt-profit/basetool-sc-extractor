@@ -99,7 +99,7 @@ enum class SendKind {
  * ([state]) whose heavy work runs on [Dispatchers.IO].
  */
 class SendController(
-    private val configStore: AppConfigStore = AppConfigStore(),
+    private val configStore: AppConfigStore = AppConfigStore.shared,
     deviceGrant: DeviceGrantClient = DeviceGrantClient(),
     credentialStore: CredentialStore = WinCredentialStore(),
     private val exchangeClientFor: (String) -> ExchangeClient = { ExchangeClient(it) },
@@ -158,8 +158,7 @@ class SendController(
             state = consent.copy(labelInvalid = true)
             return
         }
-        val config = configStore.load()
-        configStore.save(config.copy(consentGiven = true, installationLabel = label))
+        configStore.update { it.copy(consentGiven = true, installationLabel = label) }
         run(scope)
     }
 

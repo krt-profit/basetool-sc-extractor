@@ -96,7 +96,7 @@ sealed interface SyncState {
  * state holder whose heavy work runs on [Dispatchers.IO].
  */
 class SyncController(
-    private val configStore: AppConfigStore = AppConfigStore(),
+    private val configStore: AppConfigStore = AppConfigStore.shared,
     deviceGrant: DeviceGrantClient = DeviceGrantClient(),
     credentialStore: CredentialStore = WinCredentialStore(),
     private val exchangeClientFor: (String) -> ExchangeClient = { ExchangeClient(it) },
@@ -155,14 +155,13 @@ class SyncController(
             state = consent.copy(labelInvalid = true)
             return
         }
-        val config = configStore.load()
-        configStore.save(
+        configStore.update { config ->
             config.copy(
                 blueprintSyncEnabled = true,
                 consentGiven = true,
                 installationLabel = label ?: config.installationLabel,
-            ),
-        )
+            )
+        }
         run(scope)
     }
 

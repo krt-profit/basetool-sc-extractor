@@ -2,6 +2,7 @@ package com.basetool.bpextractor.ui
 
 import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -124,6 +125,10 @@ fun KrtTheme(content: @Composable () -> Unit) {
         typography = KrtTypography,
         shapes = Shapes(extraSmall = InnerShape, small = ControlShape, medium = TileShape, large = BoxShape, extraLarge = BoxShape),
     ) {
-        CompositionLocalProvider(LocalScrollbarStyle provides KrtScrollbarStyle, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            LocalScrollbarStyle provides KrtScrollbarStyle,
+            content = content,
+        )
     }
 }

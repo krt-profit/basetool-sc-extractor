@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -56,13 +55,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.basetool.bpextractor.refinery.ExtractWarning
 import com.basetool.bpextractor.refinery.PanelValues
 import com.basetool.bpextractor.refinery.model.RefineryExtractGood
 import com.basetool.bpextractor.ui.ButtonTone
 import com.basetool.bpextractor.ui.Caption
 import com.basetool.bpextractor.ui.CheckMark
 import com.basetool.bpextractor.ui.CtaButton
-import com.basetool.bpextractor.ui.DISABLED_ALPHA
 import com.basetool.bpextractor.ui.FootNote
 import com.basetool.bpextractor.ui.GhostButton
 import com.basetool.bpextractor.ui.IconGhostButton
@@ -94,7 +93,6 @@ fun ReviewStep(state: RefineryUiState) {
     val result = state.result ?: return
     val order = state.reviewedOrder ?: return
     val machineGoods = result.extract.orders.first().goods
-    val validated = result.validated
     var editingRow by remember { mutableStateOf<Int?>(null) }
     val openHeaderEdits = remember { mutableStateListOf<String>() }
     var confirmLeave by remember { mutableStateOf(false) }
@@ -122,35 +120,7 @@ fun ReviewStep(state: RefineryUiState) {
                 )
             },
         ) {
-            val resolved = state.resolvedWarnings
-            val open = validated.warnings.size - resolved.size
-            if (validated.warnings.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusDot(Krt.Success)
-                    Text(strings.rfNoFlags, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
-                }
-            } else {
-                AlertBox(if (open == 0) Krt.SuccessText else Krt.WarningText) {
-                    Text(
-                        if (open == 0) strings.rfAllWarningsResolved else strings.rfFlaggedWarnings(open),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Krt.Gray1,
-                    )
-                    validated.warnings.forEach { warning ->
-                        val isResolved = warning in resolved
-                        Text(
-                            "• " + strings.rfWarningLabel(warning.name) +
-                                if (isResolved) " — ${strings.rfWarningResolved}" else "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isResolved) Krt.SuccessText else Krt.TextMuted,
-                        )
-                    }
-                }
-            }
-            if (open > 0) {
-                Spacer(Modifier.height(8.dp))
-                FootNote(strings.rfRecaptureHint)
-            }
+            ReviewWarnings(result.validated.warnings, state.resolvedWarnings)
             Spacer(Modifier.height(12.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -256,6 +226,39 @@ fun ReviewStep(state: RefineryUiState) {
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun ReviewWarnings(warnings: Set<ExtractWarning>, resolved: Set<ExtractWarning>) {
+    val strings = LocalStrings.current
+    val open = warnings.size - resolved.size
+    if (warnings.isEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusDot(Krt.Success)
+            Text(strings.rfNoFlags, style = MaterialTheme.typography.bodyMedium, color = Krt.Gray1)
+        }
+    } else {
+        AlertBox(if (open == 0) Krt.SuccessText else Krt.WarningText) {
+            Text(
+                if (open == 0) strings.rfAllWarningsResolved else strings.rfFlaggedWarnings(open),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Krt.Gray1,
+            )
+            warnings.forEach { warning ->
+                val isResolved = warning in resolved
+                Text(
+                    "• " + strings.rfWarningLabel(warning.name) +
+                        if (isResolved) " — ${strings.rfWarningResolved}" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isResolved) Krt.SuccessText else Krt.TextMuted,
+                )
+            }
+        }
+    }
+    if (open > 0) {
+        Spacer(Modifier.height(8.dp))
+        FootNote(strings.rfRecaptureHint)
     }
 }
 
@@ -603,14 +606,18 @@ private fun ApplyButton(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val fg = Krt.Black
+    val fg = if (enabled) Krt.Black else Krt.TextMuted
+    val background = when {
+        !enabled -> Krt.Control
+        hovered -> Krt.SuccessHover
+        else -> Krt.Success
+    }
     Row(
         modifier = Modifier
             .semantics { contentDescription = description }
             .heightIn(min = 32.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .focusRing(focused)
-            .background(if (hovered && enabled) Krt.SuccessHover else Krt.Success, ControlShape)
+            .background(background, ControlShape)
             .hoverable(interaction, enabled = enabled)
             .clickable(
                 enabled = enabled,

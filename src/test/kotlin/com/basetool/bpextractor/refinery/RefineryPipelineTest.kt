@@ -144,6 +144,18 @@ class RefineryPipelineTest {
     """.trimIndent()
 
     @Test
+    fun partiallyReadablePanelRetainsTheRowForReview() {
+        val incomplete = upperAnswer.replace("618 | 957 | 448", "-- | 2.1KM | --")
+        val result = pipeline(FakeOllama(listOf(incomplete))).extract(listOf(PipelineInput("crop.png", precropped())))
+        val first = result.validated.goods.first()
+        assertNull(first.quality)
+        assertNull(first.inputQuantity)
+        assertNull(first.outputQuantity)
+        assertTrue(ExtractWarning.IMPLAUSIBLE_CELL in result.validated.warnings)
+        assertEquals(1104L, result.validated.goods.last().inputQuantity)
+    }
+
+    @Test
     fun `two scrolled captures assemble into one contract order`() {
         val ollama = FakeOllama(listOf(upperAnswer, lowerAnswer))
 

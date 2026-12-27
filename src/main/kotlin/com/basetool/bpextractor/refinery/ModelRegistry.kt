@@ -59,10 +59,10 @@ class HttpModelRegistry(
         val bytes = response.body()
         val manifest = json.parseToJsonElement(bytes.decodeToString()).jsonObject
         val parts = listOfNotNull(manifest["config"]?.jsonObject) + (manifest["layers"]?.jsonArray?.map { it.jsonObject } ?: emptyList())
-        val sizes = parts.map { it["size"]?.jsonPrimitive?.long }
+        val sizes = parts.mapNotNull { it["size"]?.jsonPrimitive?.long }
         RegistryVersion(
             digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)),
-            sizeBytes = if (sizes.isEmpty() || sizes.any { it == null }) null else sizes.sumOf { it!! },
+            sizeBytes = if (sizes.isEmpty() || sizes.size != parts.size) null else sizes.sum(),
         )
     }.getOrNull()
 

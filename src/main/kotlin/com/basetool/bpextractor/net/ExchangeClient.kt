@@ -206,8 +206,8 @@ class ExchangeClient(
     private val nonce = DpopNonce()
 
     init {
-        require(TransportPolicy.isAllowedServerUrl(baseUrl)) {
-            "refusing a non-https ingest base URL (localhost excepted for dev): $baseUrl"
+        require(TransportPolicy.isIngestOrigin(baseUrl)) {
+            "Unrecognized ingest origin"
         }
     }
 

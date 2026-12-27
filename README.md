@@ -141,11 +141,15 @@ If the app is installed on a non-system drive (`D:`, `E:`, …), Windows Install
 may fail to set file permissions there (error 1926); the update then offers to
 **retry as administrator**, which succeeds.
 
-**Later** hides the offer for the current session. Only release metadata is
-fetched from GitHub; no usage data is sent. Without an internet connection
-nothing happens — the check fails silently and the app starts normally. An update is
-offered only when the installer comes from this repository's own release downloads
-and GitHub publishes its SHA-256 checksum; otherwise the app simply offers nothing.
+**Later** hides the offer for this session. The app fetches public release metadata
+and the MSI's build attestation from GitHub without sending usage data. Before
+offering an update it checks the repository download URL and requires a SHA-256
+digest covered by a signed SLSA build provenance statement. Sigstore Java checks
+the proof against the bundled public trust root and the GitHub Actions identity
+of this repository's `.github/workflows/ci.yml` at that exact release tag.
+An unavailable or invalid proof means no update offer. You can still start
+the app offline. The downloaded file is checked against that digest again
+before installation.
 
 ### Using it — Blueprints
 
@@ -225,7 +229,9 @@ models on request. For selected installed models it checks public manifests
 at `registry.ollama.ai` using the model name. You can deselect both readers
 and continue with OCR if Ollama is unavailable.
 
-Only ambiguous or unreadable panels go to the configured Ollama endpoint.
+Only ambiguous or unreadable panels go to Ollama. The endpoint must be a local
+HTTP or HTTPS origin on `localhost`, `127.0.0.1` or `[::1]`, optionally with a
+port. LAN addresses, public hosts, credentials and redirects are not supported.
 Keep the default loopback address for local inference. With both readers
 selected, `qwen3.5:9b` checks only cases left open by Qwen3-VL. You can
 also select it on its own. It needs a separate download of about 6.6 GB.
@@ -321,7 +327,12 @@ program folder — so the program folder itself stays completely removable:
   first successful blueprint run or the first send (no secret: the channel folder
   of the last successful blueprint run, your consent to send, the name you gave
   this installation, and the Basetool's ingest URL). Roaming data, not a program
-  leftover.
+  leftover. If settings cannot be saved, the app shows a warning. A damaged
+  file is preserved as `config.json.bak` (numbered if needed) before defaults
+  take effect. Send and sync accept only the standard gateway or a loopback
+  development origin, displayed in the window. Device login discovers the
+  endpoints at the pinned issuer, checks their origin and keeps the Keycloak
+  routes as a fallback if discovery is unavailable.
 - once you use **"Send to Basetool"**, a **refresh token** in the **Windows
   Credential Manager** (DPAPI-protected, per user) — so you do not have to confirm
   again on the next send. The token is bound (DPoP, RFC 9449) to a **private key**
@@ -452,6 +463,26 @@ memory as a whole.
 .\package-msi.ps1
 ```
 
+Gradle verifies dependency and plugin checksums in strict mode with
+[`gradle/verification-metadata.xml`](gradle/verification-metadata.xml).
+For every dependency change, including Dependabot PRs, use a fresh
+`GRADLE_USER_HOME` and run the following from the repository root on Windows.
+
+```powershell
+.\gradlew.bat --write-verification-metadata sha256 build createDistributable
+git diff -- gradle/verification-metadata.xml
+.\gradlew.bat --dependency-verification strict build createDistributable
+```
+
+Check new artifacts and hashes against their publishers before committing the
+metadata with the dependency change. Investigate unexpected changes to existing
+hashes. Do not regenerate checksums just to clear a mismatch.
+
+To refresh `src/main/resources/sigstore-trusted-root.json`, use
+`gh attestation trusted-root` and retain only the Sigstore Public Good JSON
+record (Fulcio at `https://fulcio.sigstore.dev`). Review key rotations and run
+`ReleaseProvenanceTest` against the public release fixture before shipping it.
+
 The finished MSI then sits at `dist\Basetool SC Extractor-<version>.msi` (the
 script copies it there; the Gradle original is under
 `build\compose\binaries\main\msi\`).
@@ -532,6 +563,10 @@ basetool-sc-extractor/
 ├── package-msi.ps1                   # MSI build (WiX selection, EULA/extension preflight)
 ├── src/main/kotlin/com/basetool/bpextractor/
 │   ├── Main.kt                       # Compose GUI (tabs/shell), entry point
+│   ├── BlueprintScreen.kt             # blueprint state and workflow navigation
+│   ├── BlueprintSetup.kt              # folder and export configuration
+│   ├── BlueprintSummary.kt            # results, file export and exchange actions
+│   ├── BlueprintExtraction.kt         # background extraction and progress
 │   ├── BlueprintParser.kt            # blueprint line parsing (core)
 │   ├── BlueprintExtractor.kt         # folder scan, aggregation, JSON
 │   ├── Legal.kt                      # mandatory Fankit texts (trademark notice, verbatim)

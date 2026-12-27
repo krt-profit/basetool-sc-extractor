@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.basetool.bpextractor.ScInstallLocator
 import com.basetool.bpextractor.ScLocalization
 import com.basetool.bpextractor.config.AppConfigStore
+import com.basetool.bpextractor.net.TransportPolicy
 import com.basetool.bpextractor.refinery.CaptureTime
 import com.basetool.bpextractor.refinery.ExtractWarning
 import com.basetool.bpextractor.refinery.GpuInfo
@@ -142,6 +143,19 @@ class RefineryUiState(
     var maxReached by mutableStateOf(0)
 
     var endpoint by mutableStateOf(HttpOllamaClient.DEFAULT_ENDPOINT)
+        private set
+    val endpointAllowed get() = TransportPolicy.isLocalOrigin(endpoint)
+
+    fun editEndpoint(value: String) {
+        if (!canChooseAssistance || value == endpoint) return
+        probe?.cancel()
+        endpoint = value
+        verifyAvailable = false
+        installedExtractorModels = emptyList()
+        ollamaStatus = OllamaStatus.Unreachable("")
+        maxReached = 0
+    }
+
     var ollamaStatus by mutableStateOf<OllamaStatus>(OllamaStatus.Checking)
     var hardware by mutableStateOf<HardwareSnapshot?>(null)
     var decision by mutableStateOf<TierDecision?>(null)
@@ -321,7 +335,7 @@ class RefineryUiState(
 
     /** Only selected assistants require a successful preflight. */
     val preflightReady: Boolean
-        get() = !assistanceEnabled || ollamaStatus == OllamaStatus.Ready && verifyOffer == null &&
+        get() = !assistanceEnabled || endpointAllowed && ollamaStatus == OllamaStatus.Ready && verifyOffer == null &&
             (hardware?.scRunning != true || scAcknowledged)
 
     /** Run (or re-run) the §5.1 probes: hardware snapshot + Ollama reachability + model check. */
@@ -344,13 +358,18 @@ class RefineryUiState(
 
     /** Re-check Ollama only (the §5.1 "Erneut prüfen" ghost action + after endpoint edits). */
     fun recheckOllama(scope: CoroutineScope) {
-        if (!assistanceEnabled) return
+        if (!assistanceEnabled || !endpointAllowed) return
+        if (decision == null) return runPreflight(scope, force = true)
         probe?.cancel()
         ollamaStatus = OllamaStatus.Checking
         probe = scope.launch { checkOllama() }
     }
 
     private suspend fun checkOllama() {
+        if (!endpointAllowed) {
+            ollamaStatus = OllamaStatus.Unreachable("")
+            return
+        }
         val model = selectedModel
         val client = clientFor(endpoint)
         val installed = try {
@@ -698,7 +717,7 @@ class RefineryUiState(
      * read also names the German panel labels; `false` whenever no install is found.
      */
     private fun detectGermanClient(): Boolean = runCatching {
-        val remembered = AppConfigStore().load().lastChannelFolder
+        val remembered = AppConfigStore.shared.load().lastChannelFolder
         val channel = ScInstallLocator.locate(remembered) ?: return@runCatching false
         ScLocalization.isGerman(ScLocalization.activeLanguage(channel))
     }.getOrDefault(false)
@@ -719,7 +738,7 @@ class RefineryUiState(
     /** Start the §5.3 extraction run over the SELECTED images, one at a time. */
     fun runExtraction(scope: CoroutineScope, toolVersion: String) {
         val snapshot = selectedImages
-        if (running || snapshot.isEmpty()) return
+        if (running || snapshot.isEmpty() || (assistanceEnabled && !endpointAllowed)) return
         running = true
         cancelRequested = false
         extractError = null
