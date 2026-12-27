@@ -27,7 +27,7 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime:1.31.0")
 
     testImplementation(kotlin("test"))
-    testImplementation("com.networknt:json-schema-validator:3.0.8")
+    testImplementation("com.networknt:json-schema-validator:3.0.9")
 }
 
 val generateBuildInfo = tasks.register("generateBuildInfo") {
