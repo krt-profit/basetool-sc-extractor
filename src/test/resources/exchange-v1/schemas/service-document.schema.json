@@ -31,6 +31,18 @@
           "type": "integer",
           "minimum": 1
         },
+        "catalogClientRequestsPerMinute": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "catalogMemberRequestsPerMinute": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "catalogTransfersPerDay": {
+          "type": "integer",
+          "minimum": 1
+        },
         "requestsPerMinute": {
           "type": "integer",
           "minimum": 1

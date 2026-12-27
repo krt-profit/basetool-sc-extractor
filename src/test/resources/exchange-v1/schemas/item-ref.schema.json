@@ -2,14 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ingest.profit-base.online/exchange/v1/schemas/item-ref.schema.json",
   "title": "Item reference",
-  "description": "Identifies a catalogue entry — a blueprint product, an item, a material or a ship type. The server resolves the first field it can, in the order bt, scRecord, scGuid, uexId, locKey, name.",
+  "description": "Identifies a catalogue entry — a blueprint product, an item, a material or a ship type. The server resolves the first field it can, in the order guid, bt, scRecord, scGuid, uexId, locKey, rsiName, name.",
   "type": "object",
   "properties": {
+    "guid": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A blueprint product's key: the DataForge GUID of the item it produces. Wins over every other field. Blueprint references only; other catalogues ignore it."
+    },
     "bt": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "description": "The Basetool's own key. Always wins when present."
+      "description": "The Basetool's own key. Wins over every field but guid. For a blueprint it is deprecated in favour of guid and removed 90 days after guid was added (see the changelog); for an item, material or ship type it stays."
     },
     "scRecord": {
       "type": "string",
@@ -34,6 +39,12 @@
       "pattern": "^[^@\\s]+$",
       "description": "The name key from the game's global.ini, without the leading @. Language-independent."
     },
+    "rsiName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "RSI's store name of a ship, as the pledge store and the RSI hangar show it, compared case-insensitively with the store names of the ship types' RSI identities. A name several ship types share resolves `ambiguous`. Ship type references only; other catalogues ignore it."
+    },
     "name": {
       "type": "string",
       "minLength": 1,
@@ -45,8 +56,29 @@
       "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
       "description": "Language of `name`, e.g. `en` or `de-DE`. Defaults to `en`."
     },
+    "holdable": {
+      "type": "boolean",
+      "description": "Answered by `catalog/resolve` on a ship type: whether a member may hold a ship of it, because the Basetool offers it or it is a concept ship the Basetool does not hide. A request ignores it."
+    },
+    "typeStatus": {
+      "$ref": "#/$defs/typeStatus",
+      "description": "Answered by `catalog/resolve` on a ship type: its status. A request ignores it."
+    },
     "extensions": {
       "$ref": "extensions.schema.json"
+    }
+  },
+  "$defs": {
+    "typeStatus": {
+      "type": "string",
+      "enum": [
+        "FLIGHT_READY",
+        "IN_CONCEPT",
+        "IN_PRODUCTION",
+        "CONCEPT_SHIP",
+        "NOT_IN_GAME"
+      ],
+      "description": "A ship type's status: FLIGHT_READY when the game files list it and it is no concept ship; IN_CONCEPT or IN_PRODUCTION for a concept ship RSI lists in concept or in production; CONCEPT_SHIP for a concept ship whose production status the Basetool does not hold; NOT_IN_GAME when the game files do not list it and it is no concept ship. Hiding a type does not change it."
     }
   },
   "anyOf": [
@@ -78,6 +110,16 @@
     {
       "required": [
         "name"
+      ]
+    },
+    {
+      "required": [
+        "guid"
+      ]
+    },
+    {
+      "required": [
+        "rsiName"
       ]
     }
   ],

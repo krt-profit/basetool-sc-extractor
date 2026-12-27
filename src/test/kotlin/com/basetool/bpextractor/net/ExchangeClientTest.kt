@@ -25,7 +25,8 @@ class ExchangeClientTest {
     @Test
     fun `a blueprint draft goes to its route with DPoP, the user agent, the language and an idempotency key`() {
         RawHttpServer { _, _ -> RawHttpServer.response("200 OK", draftResult) }.use { server ->
-            val result = ExchangeClient(server.baseUrl).draftBlueprints(credentials, """{"format":"x"}""", "de")
+            val body = exchangeFixture("blueprint-draft", "corpus-slice")
+            val result = ExchangeClient(server.baseUrl).draftBlueprints(credentials, body, "de")
 
             assertEquals("h1", result.handoffId)
             assertEquals("BLUEPRINT", result.kind)
@@ -36,7 +37,7 @@ class ExchangeClientTest {
             assertTrue(request.header("User-Agent")!!.matches(Regex("""BasetoolSCExtractor/\S+ \(\+https://github\.com/krt-profit/basetool-sc-extractor\)""")))
             assertEquals("de", request.header("Accept-Language"))
             assertNotNull(request.header("Idempotency-Key")).also { assertTrue(it.length in 8..128) }
-            assertEquals("""{"format":"x"}""", request.body)
+            assertEquals(body, request.body)
             val proof = assertNotNull(request.header("DPoP"))
             assertEquals("POST", DpopProofs.claim(proof, "htm"))
             assertEquals("${server.baseUrl}/exchange/v1/me/drafts/blueprints", DpopProofs.claim(proof, "htu"))
@@ -47,10 +48,17 @@ class ExchangeClientTest {
 
     @Test
     fun `a refinery draft goes to the refinery route`() {
-        RawHttpServer { _, _ -> RawHttpServer.response("200 OK", draftResult.replace("BLUEPRINT", "REFINERY")) }.use { server ->
-            ExchangeClient(server.baseUrl).draftRefinery(credentials, """{"schemaVersion":1,"orders":[]}""", "en")
+        val response = exchangeFixture("draft-result", "refinery")
+        RawHttpServer { _, _ -> RawHttpServer.response("200 OK", response) }.use { server ->
+            val body = exchangeFixture("refinery-draft", "one-order")
+            val result = ExchangeClient(server.baseUrl).draftRefinery(credentials, body, "en")
 
-            assertEquals("/exchange/v1/me/drafts/refinery-orders", server.received.single().target)
+            val request = server.received.single()
+            assertEquals("/exchange/v1/me/drafts/refinery-orders", request.target)
+            assertEquals(body, request.body)
+            assertNotNull(request.header("Idempotency-Key"))
+            assertEquals("REFINERY", result.kind)
+            assertTrue(result.frontendUrl.endsWith("?handoff=${result.handoffId}"))
         }
     }
 

@@ -51,7 +51,7 @@ class ExchangeContractTest {
 
     @Test
     fun `the vendored fixtures still validate against the vendored schemas`() {
-        for (folder in listOf("blueprint-draft", "refinery-draft", "draft-result", "installation", "problem")) {
+        for (folder in listOf("blueprint-draft", "refinery-draft", "draft-result", "installation", "problem", "item-ref", "service-document")) {
             fixtures(folder).forEach { assertValid("$folder.schema.json", it.readText()) }
             fixtures(folder, "invalid").forEach {
                 assertTrue(schema("$folder.schema.json").validate(it.readText(), InputFormat.JSON).isNotEmpty(), it.name)

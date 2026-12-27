@@ -8,6 +8,7 @@
   "installationId": "inst-7f3c2a9e",
   "limits": {
     "batchMaxOps": 500,
+    "catalogTransfersPerDay": 20,
     "requestsPerMinute": 60,
     "writesPerDay": 2000
   },

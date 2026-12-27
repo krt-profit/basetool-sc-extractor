@@ -1,0 +1,21 @@
+{
+  "apiVersion": "1.0",
+  "capabilities": [
+    "exchange.connect",
+    "exchange.catalog.items.read",
+    "exchange.catalog.starmap.read"
+  ],
+  "installationId": "inst-7f3c2a9e",
+  "limits": {
+    "batchMaxOps": 500
+  },
+  "deprecations": [
+    {
+      "feature": "catalog/resolve and catalog/locations without the catalogue domain's read scope",
+      "sunset": "2027-03-21T00:00:00Z",
+      "link": "https://krt-profit.github.io/basetool/resources/catalog#scopes"
+    }
+  ],
+  "docsUrl": "https://krt-profit.github.io/basetool/",
+  "minClientVersion": null
+}
