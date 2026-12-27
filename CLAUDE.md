@@ -25,10 +25,6 @@ stay out of scope — for blueprints, capture every detail the log carries; for 
 read the SETUP panel only (PROCESSING is deferred). Inference always runs locally via
 the user's Ollama; never add a cloud-inference path.
 
-**End of life:** the project is deprecated and the repository archived. VerseKit
-(`https://versekit.xharig.com/`) takes over both workflows and the Basetool sync; the start
-screen's `DeprecationBanner` points members there.
-
 ## Commands
 
 Run from the **repo root** (not a subfolder), with **JDK 27** active. On Windows use
@@ -121,16 +117,13 @@ private (guardrail 1a) and live outside the repo; ask for their path.
    Pasted/dropped refinery images without a picked folder follow this rule via a session
    temp dir (`ImageIntake.tempFolder()`) that a shutdown hook removes — reuse that pattern
    for anything similar.
-3. **JDK 27 must drive both compile and the bundled runtime.** `kotlin.jvmToolchain(27)`
+3. **JDK 27 must drive both compile and the bundled runtime.** `kotlin.jvmToolchain(jdkVersion)`
    handles compile; `compose.desktop.application.javaHome` is *separately*
    pinned to the JDK 27 toolchain. If you drop the `javaHome` pin, jpackage builds the
    bundled runtime from the Gradle daemon's JDK (often 21 or 25) and the shipped app crashes
    at launch with `UnsupportedClassVersionError`. Keep both in lockstep.
-   **The bytecode targets 26, one below the toolchain**: Kotlin 2.4.21, the newest stable
-   Kotlin, emits at most JVM target 26, so `compilerOptions.jvmTarget` is `JVM_26` and every
-   `JavaCompile` has `options.release = 26` (Gradle refuses mismatched Java/Kotlin targets).
-   JDK 27 runs that bytecode natively. Raise both to the toolchain once a stable Kotlin
-   offers `JVM_27`. JDK 27 is an STS release (owner decision 2026-10-22: always the newest
+   Kotlin and Java infer their JVM 27 bytecode target from the shared toolchain.
+   JDK 27 is an STS release (owner decision 2026-10-22: always the newest
    stable JDK); locally it is Temurin 27 under `%USERPROFILE%\.jdks\temurin-27`, which
    Gradle's toolchain detection finds.
 4. **Only OFL-licensed fonts in the repo.** The brand display face (Ethnocentric) is
@@ -577,7 +570,7 @@ rule as the main repository's ADR-0214 (`basetool/docs/adr/0214-code-carries-no-
   bootstraps a local dotnet-tool WiX under `tools\wix` on bare machines. It changes
   nothing on the system — keep building the MSI via the script, not
   `gradlew packageMsi`.
-- **The WiX bootstrap is checksum-pinned** (`$wixBootstrapSha512`): `wix.7.0.0.nupkg`
+- **The WiX bootstrap is checksum-pinned** (`$wixBootstrapSha512`): `wix.7.0.1.nupkg`
   must match the nuget.org catalog's `packageHash` (SHA-512, base64) before `wix.exe`
   runs, and a download that mismatches is refused. `tools\wix` is **never reused** — it is
   deleted and installed afresh on every run, because the pin covers the `.nupkg` but not
@@ -640,14 +633,11 @@ rule as the main repository's ADR-0214 (`basetool/docs/adr/0214-code-carries-no-
   Compose resolves from Maven Central, and `dependencies --configuration runtimeClasspath` and
   `buildEnvironment` were byte-identical before and after. Only add a dev repository scoped
   with `content { includeGroupByRegex(...) }`, and only for a pre-release you actually need.
-- **Two Compose artifacts are pinned to explicit coordinates**, because their `compose.*` DSL
-  accessors are deprecated: `org.jetbrains.compose.material3:material3` (stable since the
-  alpha-only days the deprecated `compose.material3` accessor was kept for) and
-  `org.jetbrains.compose.components:components-resources` (was `compose.components.resources`).
-  Bump BOTH whenever the `org.jetbrains.compose` plugin moves — components-resources tracks the
-  plugin version 1:1, while material3's stable line lags it (plugin 1.12.2 ↔ material3 1.9.0), so
-  they are not interchangeable. Check the resolved version with
-  `gradlew dependencies --configuration runtimeClasspath` rather than assuming.
+- **Gradle versions live in `gradle/libs.versions.toml`.** The Kotlin plugins share one
+  version. The Compose plugin, UI, Foundation, Material 3 and resources share another.
+  Let Compose select Skiko. Compose 1.13.0 needs `MainUIDispatcher_awtKt` from Skiko 0.156.1.
+  Check the resolved graph with `gradlew dependencies --configuration runtimeClasspath` and
+  launch the packaged app to verify binary compatibility.
 - **Bundled drawables go through the Compose resources library:** images/SVGs live in
   `src/main/composeResources/drawable/` (lowercase filenames) and are loaded via the generated
   `Res` (`com.basetool.bpextractor.resources`) + `painterResource`, NOT the deprecated

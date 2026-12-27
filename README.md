@@ -1,10 +1,5 @@
 # Basetool SC Extractor
 
-> [!WARNING]
-> **This project is deprecated and archived.** It is no longer developed and receives no further
-> updates. **[VerseKit](https://versekit.xharig.com/)** offers its features from now on and also
-> syncs your data with the Basetool — please switch to VerseKit.
-
 A **Kotlin desktop app** (Compose for Desktop) that reads Star Citizen data
 **locally** and exports it as JSON for the Basetool. Reading stays entirely local
 and **nothing is uploaded automatically** — the only thing ever sent is the
@@ -475,7 +470,7 @@ The build is pinned to **WiX 7**: the script takes the newest installed WiX 7.x
 and puts it at the front of the `PATH` for this build process only, preflights the
 EULA and the extensions with clear error messages (the EULA is accepted
 automatically on CI only) and, on machines without WiX 7, bootstraps a local copy
-under `tools\wix` (dotnet tool, version 7.0.0) — installed afresh on every run,
+under `tools\wix` (dotnet tool, version 7.0.1) — installed afresh on every run,
 and refused unless its NuGet package matches a pinned SHA-512. The two WiX
 extensions it needs are checked against pinned hashes as well. The WiX 3.11 that
 the Compose plugin would otherwise download is switched off, and `gradlew
@@ -518,8 +513,9 @@ In [`build.gradle.kts`](build.gradle.kts) under `windows { … }`:
 basetool-sc-extractor/
 ├── build.gradle.kts                  # build + Compose/MSI configuration
 ├── settings.gradle.kts
+├── gradle/libs.versions.toml         # dependency and plugin versions
 ├── gradle.properties
-├── gradlew(.bat)                     # Gradle wrapper (9.8.2)
+├── gradlew(.bat)                     # Gradle wrapper (9.9.4)
 ├── package-msi.ps1                   # MSI build (WiX selection, EULA/extension preflight)
 ├── src/main/kotlin/com/basetool/bpextractor/
 │   ├── Main.kt                       # Compose GUI (tabs/shell), entry point
@@ -570,7 +566,7 @@ basetool-sc-extractor/
 ├── src/test/resources/sample.log     # test fixture (edge cases; synthetic)
 ├── src/test/resources/sample-de.log  # the same for a German-localised client
 ├── .github/workflows/ci.yml          # test + app image + workflow lint; on a v* tag: MSI, attestation, VT scan, release
-├── .github/dependabot.yml            # weekly Gradle + (SHA-pinned) action updates
+├── .github/dependabot.yml            # weekly Gradle, Python and action updates
 ├── .github/requirements/zizmor.txt   # hash-pinned zizmor for the workflow lint
 ├── .github/scripts/virustotal-scan.ps1 # release scan + the notes section it renders
 ├── .github/CODEOWNERS                # review routing (@greluc; CI, packaging, net/, update/)

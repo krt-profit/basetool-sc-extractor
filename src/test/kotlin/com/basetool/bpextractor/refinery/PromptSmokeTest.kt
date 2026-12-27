@@ -63,7 +63,7 @@ class PromptSmokeTest {
                 var prepared = Locate.prepare(img, box)
                 var b64 = toBase64Png(prepared.readImage)
                 var panel = reader.readPanel(b64)
-                if (box != null && Locate.isUltrawide(img) && (panel == null || panel!!.rows.none { it.qty != null })) {
+                if (box != null && Locate.isUltrawide(img) && (panel == null || panel.rows.none { it.qty != null })) {
                     Locate.terminalExtentBox(img)?.takeIf { it != box }?.let { extentBox ->
                         val rescued = Locate.prepare(img, extentBox)
                         val rescuedB64 = toBase64Png(rescued.readImage)

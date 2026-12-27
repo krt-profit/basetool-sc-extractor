@@ -41,10 +41,8 @@ import com.basetool.bpextractor.ui.KrtModal
 import com.basetool.bpextractor.ui.KrtShape
 import com.basetool.bpextractor.ui.StatusDot
 import com.basetool.bpextractor.ui.i18n.LocalStrings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.basetool.bpextractor.ui.openLink
 import java.awt.Desktop
-import java.net.URI
 
 /** The three terminal commands shown in the install section — language-invariant literals. */
 private val INSTALL_CODE_LINES = listOf("ollama.com/download", "ollama serve", "ollama pull qwen3-vl:8b-instruct")
@@ -226,7 +224,7 @@ private fun CodeLine(code: String, url: String? = null) {
                         .hoverable(interaction)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(interactionSource = interaction, indication = null) {
-                            scope.launch(Dispatchers.IO) { runCatching { Desktop.getDesktop().browse(URI(url)) } }
+                            scope.openLink(url)
                         }
                 } else {
                     Modifier

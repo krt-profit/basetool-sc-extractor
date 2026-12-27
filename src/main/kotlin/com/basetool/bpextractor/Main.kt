@@ -873,10 +873,8 @@ private fun runExtraction(
  * Lives in the per-user data dir under `%APPDATA%`, never in the install dir (CLAUDE.md guardrail 2).
  */
 private fun rememberChannelFolder(path: String) {
-    runCatching {
-        val store = AppConfigStore()
-        store.save(store.load().copy(lastChannelFolder = path))
-    }
+    val store = AppConfigStore()
+    store.save(store.load().copy(lastChannelFolder = path))
 }
 
 /**

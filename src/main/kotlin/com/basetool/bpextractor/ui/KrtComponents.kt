@@ -81,11 +81,8 @@ import com.basetool.bpextractor.Legal
 import com.basetool.bpextractor.resources.Res
 import com.basetool.bpextractor.resources.github
 import com.basetool.bpextractor.ui.i18n.LocalStrings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import java.awt.Desktop
-import java.net.URI
 
 /** Opacity of a disabled button or control (`.btn:disabled`). */
 const val DISABLED_ALPHA = 0.45f
@@ -774,7 +771,7 @@ private fun FooterTextLink(text: String, url: String) {
                 .hoverable(interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                    scope.launch(Dispatchers.IO) { runCatching { Desktop.getDesktop().browse(URI(url)) } }
+                    scope.openLink(url)
                 }
         } else {
             Modifier
@@ -803,7 +800,7 @@ private fun FooterGithubLink(url: String) {
                         .hoverable(interaction)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                            scope.launch(Dispatchers.IO) { runCatching { Desktop.getDesktop().browse(URI(url)) } }
+                            scope.openLink(url)
                         }
                 } else {
                     Modifier

@@ -62,6 +62,7 @@ import com.basetool.bpextractor.net.auth.LoginReason
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.i18n.SendStrings
 import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.StringSelection
 
 /**
@@ -93,8 +94,8 @@ fun KrtModal(
     val strings = LocalStrings.current
     val accent = if (danger) Krt.Danger else Krt.Orange
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Popup(popupPositionProvider = WindowOrigin, properties = PopupProperties(focusable = true)) {
+        LaunchedEffect(focus) { focus.requestFocus() }
         Box(
             modifier =
                 Modifier.fillMaxSize()
@@ -283,10 +284,11 @@ fun InstallationLabelField(strings: SendStrings, label: String, invalid: Boolean
 }
 
 /**
- * Puts [text] on the system clipboard.
+ * Copies [text] to the supplied clipboard, defaulting to the system clipboard.
  *
  * @param text the text to copy
- * @return whether the clipboard took it
+ * @param clipboard resolves the clipboard when the user requests a copy
+ * @return whether the clipboard accepted the text
  */
-fun copyToClipboard(text: String): Boolean =
-    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }.isSuccess
+fun copyToClipboard(text: String, clipboard: () -> Clipboard = { Toolkit.getDefaultToolkit().systemClipboard }): Boolean =
+    runCatching { clipboard().setContents(StringSelection(text), null) }.isSuccess

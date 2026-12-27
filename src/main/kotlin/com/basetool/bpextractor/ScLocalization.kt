@@ -1,6 +1,7 @@
 package com.basetool.bpextractor
 
 import java.io.File
+import java.io.IOException
 
 /**
  * Reads Star Citizen's own localisation files for the blueprint notification format, looked up by the
@@ -104,9 +105,9 @@ object ScLocalization {
         for (language in languages) {
             val missing = wanted.filterValues { it !in found }
             if (missing.isEmpty()) break
-            runCatching {
-                val ini = File(language, GLOBAL_INI)
-                if (!ini.isFile) return@runCatching
+            val ini = File(language, GLOBAL_INI)
+            if (!ini.isFile) continue
+            try {
                 ini.useLines(Charsets.UTF_8) { lines ->
                     for (line in lines) {
                         val (key, value) = parseEntry(line) ?: continue
@@ -115,6 +116,8 @@ object ScLocalization {
                         found.putIfAbsent(original, value)
                     }
                 }
+            } catch (_: IOException) {
+                continue
             }
         }
         return found

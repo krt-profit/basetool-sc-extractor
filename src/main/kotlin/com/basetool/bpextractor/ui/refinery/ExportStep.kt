@@ -33,11 +33,9 @@ import com.basetool.bpextractor.ui.WARN
 import com.basetool.bpextractor.ui.hudBox
 import com.basetool.bpextractor.ui.i18n.LocalStrings
 import com.basetool.bpextractor.ui.i18n.StringsEn
+import com.basetool.bpextractor.ui.openFolder
 import com.basetool.bpextractor.ui.warned
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.io.File
 
@@ -86,9 +84,7 @@ fun ExportStep(state: RefineryUiState, appScope: CoroutineScope, onPicker: (Pick
                         strings.bpShowInFolder,
                         onClick = {
                             val parent = exportedFile.absoluteFile.parentFile ?: return@GhostButton
-                            appScope.launch {
-                                withContext(Dispatchers.IO) { runCatching { Desktop.getDesktop().open(parent) } }
-                            }
+                            appScope.openFolder(parent)
                         },
                     )
                 }

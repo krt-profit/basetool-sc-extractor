@@ -20,6 +20,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -51,14 +52,17 @@ class RefineryUiStateThreadingTest {
         override fun delete(model: String) {}
     }
 
-    /** A UI dispatcher that parks the tasks dispatched while [holding] until [release]. */
+    /** Defers only progress callbacks, leaving UI state probes runnable. */
     private class HoldingDispatcher(private val target: Executor) : CoroutineDispatcher() {
-        @Volatile
-        var holding = false
+        private val reportingProgress = ScopedValue.newInstance<Boolean>()
         private val held = ConcurrentLinkedQueue<Runnable>()
 
+        fun holdProgress(block: () -> Unit) {
+            ScopedValue.where(reportingProgress, true).run { block() }
+        }
+
         override fun dispatch(context: CoroutineContext, block: Runnable) {
-            if (holding) held += block else target.execute(block)
+            if (reportingProgress.isBound) held += block else target.execute(block)
         }
 
         fun release() {
@@ -97,7 +101,7 @@ class RefineryUiStateThreadingTest {
 
     private suspend fun awaitOnUi(scope: CoroutineScope, describe: () -> String, done: () -> Boolean) {
         val reached = withTimeoutOrNull(30_000) {
-            while (!withContext(scope.coroutineContext) { done() }) delay(20)
+            while (!withContext(scope.coroutineContext.minusKey(Job)) { done() }) delay(20)
         }
         if (reached == null) fail("timed out waiting on the UI scope; state: ${describe()}\n${threadDump()}")
     }
@@ -153,11 +157,8 @@ class RefineryUiStateThreadingTest {
         val scope = CoroutineScope(SupervisorJob() + ui)
         val client = object : OllamaApi by UnreadableOllama() {
             override fun pull(model: String, onProgress: (Long?, Long?, String) -> Unit) {
-                ui.holding = true
-                try {
+                ui.holdProgress {
                     repeat(5) { onProgress(it.toLong(), 5L, "pulling") }
-                } finally {
-                    ui.holding = false
                 }
             }
         }

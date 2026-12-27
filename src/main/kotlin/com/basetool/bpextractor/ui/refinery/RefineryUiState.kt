@@ -620,9 +620,8 @@ class RefineryUiState(
         scope.launch {
             try {
                 val loaded = withContext(Dispatchers.IO) {
-                    val saved = mutableListOf<File>()
-                    ImageIntake.imageFilesFrom(t).forEach { file ->
-                        runCatching { saved += ImageIntake.copyInto(file, dir) }
+                    val saved = ImageIntake.imageFilesFrom(t).mapNotNullTo(mutableListOf()) { file ->
+                        runCatching { ImageIntake.copyInto(file, dir) }.getOrNull()
                     }
                     if (saved.isEmpty()) {
                         ImageIntake.rawImageFrom(t)?.let { saved += ImageIntake.saveClipboardImage(it, dir) }

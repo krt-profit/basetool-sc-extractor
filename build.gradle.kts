@@ -2,10 +2,10 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.compose") version "2.4.21"
-    kotlin("plugin.serialization") version "2.4.21"
-    id("org.jetbrains.compose") version "1.12.2"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.compose)
 }
 
 group = "com.basetool"
@@ -19,15 +19,34 @@ repositories {
 }
 
 dependencies {
-    implementation(compose.desktop.currentOs)
-    implementation("org.jetbrains.compose.material3:material3:1.9.0")
-    implementation("org.jetbrains.compose.components:components-resources:1.12.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.31.0")
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.resources)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.onnxruntime)
 
+    constraints {
+        implementation(libs.android.annotation)
+        implementation(libs.android.collection)
+        implementation(libs.android.runtime)
+        implementation(libs.android.lifecycle)
+        implementation(libs.android.navigation)
+        implementation(libs.jetbrains.annotations)
+        implementation(libs.jetbrains.lifecycle)
+        implementation(libs.jetbrains.savedstate)
+        implementation(libs.atomicfu)
+        implementation(libs.datetime)
+        implementation(libs.jbr)
+        implementation(libs.jspecify)
+        testImplementation(libs.snakeyaml)
+    }
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(platform(libs.jackson.bom))
     testImplementation(kotlin("test"))
-    testImplementation("com.networknt:json-schema-validator:3.0.8")
+    testImplementation(libs.json.schema.validator)
 }
 
 val generateBuildInfo = tasks.register("generateBuildInfo") {
@@ -52,18 +71,13 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     }
 }
 
+val jdkVersion = 27
+
 kotlin {
-    jvmToolchain(27)
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_26)
-    }
+    jvmToolchain(jdkVersion)
     sourceSets.named("main") {
         kotlin.srcDir(generateBuildInfo)
     }
-}
-
-tasks.withType<JavaCompile>().configureEach {
-    options.release.set(26)
 }
 
 tasks.named("compileKotlin") {
@@ -103,7 +117,7 @@ compose.desktop {
         mainClass = "com.basetool.bpextractor.MainKt"
 
         javaHome = javaToolchains.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(27))
+            languageVersion.set(JavaLanguageVersion.of(jdkVersion))
         }.get().metadata.installationPath.asFile.absolutePath
 
         jvmArgs += "--enable-native-access=ALL-UNNAMED"

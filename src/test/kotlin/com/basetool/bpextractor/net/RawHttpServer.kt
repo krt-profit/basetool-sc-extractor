@@ -3,6 +3,7 @@ package com.basetool.bpextractor.net
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketException
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -51,7 +52,7 @@ class RawHttpServer(private val handler: (attempt: Int, request: Request) -> Str
 
     init {
         Thread {
-            runCatching {
+            try {
                 while (!server.isClosed) {
                     server.accept().use { client ->
                         val request = readRequest(client.getInputStream())
@@ -62,6 +63,8 @@ class RawHttpServer(private val handler: (attempt: Int, request: Request) -> Str
                         }
                     }
                 }
+            } catch (failure: SocketException) {
+                if (!server.isClosed) throw failure
             }
         }
             .apply { isDaemon = true }
@@ -76,7 +79,7 @@ class RawHttpServer(private val handler: (attempt: Int, request: Request) -> Str
         while (!head.endsWith("\r\n\r\n")) {
             val byte = input.read()
             if (byte == -1) break
-            head.append(byte.toInt().toChar())
+            head.append(byte.toChar())
         }
         val length =
             head.lineSequence()

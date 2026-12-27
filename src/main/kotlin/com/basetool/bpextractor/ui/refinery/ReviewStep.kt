@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -294,8 +298,8 @@ private fun HeaderCard(
     val strings = LocalStrings.current
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(editing) { onEditingChange(editing) }
-    var text by remember { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
+    val field = rememberTextFieldState()
+    var rejectedText by remember { mutableStateOf<String?>(null) }
     val ok = value != null
     val accent = if (ok) Krt.Success else Krt.Warning
     Row(modifier = modifier.hudBox().height(IntrinsicSize.Min)) {
@@ -305,23 +309,22 @@ private fun HeaderCard(
                 Caption(title, modifier = Modifier.weight(1f))
                 if (!editing) {
                     IconGhostButton("✎", strings.rfEditRow, onClick = {
-                        text = editPrefill
-                        invalid = false
+                        field.setTextAndPlaceCursorAtEnd(editPrefill)
+                        rejectedText = null
                         editing = true
                     })
                 }
             }
             Spacer(Modifier.padding(top = 4.dp))
             if (editing) {
-                val submit = { if (onCommit(text)) editing = false else invalid = true }
+                val submit = {
+                    val text = field.text.toString()
+                    if (onCommit(text)) editing = false else rejectedText = text
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     InlineEditField(
-                        value = text,
-                        onChange = {
-                            text = it
-                            invalid = false
-                        },
-                        isError = invalid,
+                        state = field,
+                        isError = rejectedText == field.text.toString(),
                         modifier = Modifier.weight(1f),
                         onSubmit = submit,
                         onCancel = { editing = false },
@@ -451,10 +454,14 @@ private fun GoodsEditRow(
     onCancel: () -> Unit,
 ) {
     val strings = LocalStrings.current
-    var name by remember { mutableStateOf(displayed.rawMaterialName) }
-    var quality by remember { mutableStateOf(displayed.quality?.toString() ?: "") }
-    var input by remember { mutableStateOf(displayed.inputQuantity?.toString() ?: "") }
-    var output by remember { mutableStateOf(displayed.outputQuantity?.toString() ?: "") }
+    val nameField = rememberTextFieldState(displayed.rawMaterialName)
+    val name = nameField.text.toString()
+    val qualityField = rememberTextFieldState(displayed.quality?.toString() ?: "")
+    val quality = qualityField.text.toString()
+    val inputField = rememberTextFieldState(displayed.inputQuantity?.toString() ?: "")
+    val input = inputField.text.toString()
+    val outputField = rememberTextFieldState(displayed.outputQuantity?.toString() ?: "")
+    val output = outputField.text.toString()
     var refine by remember { mutableStateOf(displayed.refine) }
 
     val nameOk = name.isNotBlank()
@@ -487,10 +494,10 @@ private fun GoodsEditRow(
                 .padding(start = 9.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EditCell(name, { name = it }, 2.4f, !nameOk, submit, onCancel)
-            EditCell(quality, { quality = it }, 1f, !qualityOk, submit, onCancel)
-            EditCell(input, { input = it }, 1f, !inputOk, submit, onCancel)
-            EditCell(output, { output = it }, 1f, !outputOk, submit, onCancel)
+            EditCell(nameField, 2.4f, !nameOk, submit, onCancel)
+            EditCell(qualityField, 1f, !qualityOk, submit, onCancel)
+            EditCell(inputField, 1f, !inputOk, submit, onCancel)
+            EditCell(outputField, 1f, !outputOk, submit, onCancel)
             Box(Modifier.weight(0.8f)) {
                 KrtSwitch(checked = refine, onCheckedChange = { refine = it }, label = if (refine) "ON" else "OFF")
             }
@@ -511,8 +518,7 @@ private fun GoodsEditRow(
 /** A compact inline table edit field in the data style; Enter commits, Escape cancels. */
 @Composable
 private fun RowScope.EditCell(
-    value: String,
-    onChange: (String) -> Unit,
+    state: TextFieldState,
     weight: Float,
     isError: Boolean,
     onSubmit: () -> Unit,
@@ -520,8 +526,7 @@ private fun RowScope.EditCell(
 ) {
     Box(Modifier.weight(weight).padding(end = 8.dp)) {
         InlineEditField(
-            value = value,
-            onChange = onChange,
+            state = state,
             isError = isError,
             modifier = Modifier.fillMaxWidth(),
             onSubmit = onSubmit,
@@ -533,8 +538,7 @@ private fun RowScope.EditCell(
 /** The shared single-line edit primitive: control fill and border, orange when focused, danger when invalid. */
 @Composable
 private fun InlineEditField(
-    value: String,
-    onChange: (String) -> Unit,
+    state: TextFieldState,
     isError: Boolean,
     modifier: Modifier,
     onSubmit: () -> Unit,
@@ -542,9 +546,8 @@ private fun InlineEditField(
 ) {
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
+        state = state,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = KrtDataStyle.copy(color = if (isError) Krt.DangerText else Krt.Gray1),
         cursorBrush = SolidColor(Krt.Orange),
         modifier = modifier
